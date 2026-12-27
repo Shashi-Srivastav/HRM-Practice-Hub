@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% block content %}
+<h1 data-testid="ai-title">AI Automation</h1>
+<p>AI writes the first draft. You check it. <span class="pill" data-testid="ai-left">{{ left }} of {{ limit }} calls left today</span></p>
+<div class="cards">
+{% for id, title, label, hint in [
+ ('tests', 'Generate test cases', 'Requirement', 'A user logs in with a username and password…'),
+ ('failure', 'Analyze a failed test', 'Error log', 'TimeoutError: locator not found…')] %}
+<form method="post" action="/ai" class="card ai">
+  <h2>{{ title }}</h2>
+  <input type="hidden" name="tool" value="{{ id }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ label }}<textarea name="text" rows="5" required maxlength="{{ max_input }}" placeholder="{{ hint }}" data-testid="ai-{{ id }}-input">{{ text if tool == id }}</textarea></label>
+  <button data-testid="ai-{{ id }}-run">{{ title }}</button>
+</form>
+{% endfor %}
+</div>
+{% if result %}<article class="card answer"><span class="pill" data-testid="ai-source">{{ source }}</span><div data-testid="ai-result">{{ result|safe }}</div></article>{% endif %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+window.hljs?.highlightAll();
+let busy = false;
+document.querySelectorAll('form.ai').forEach(f => f.addEventListener('submit', e => {
+  if (busy) return e.preventDefault();
+  busy = true;
+  document.querySelectorAll('form.ai button').forEach(b => b.disabled = true);
+  f.querySelector('button').textContent = 'Working…';
+}));
+addEventListener('pageshow', e => e.persisted && location.replace('/ai'));
+document.querySelectorAll('.copy').forEach(b => b.onclick = async () => {
+  await navigator.clipboard.writeText(b.closest('.code').querySelector('pre').textContent);
+  b.textContent = 'Copied';
+});
+</script>
+{% endblock %}

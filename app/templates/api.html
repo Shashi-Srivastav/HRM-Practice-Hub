@@ -1,0 +1,104 @@
+{% extends "base.html" %}{% block content %}
+<div class="hero"><h1 data-testid="api-title">API testing lab</h1>
+<p>Full CRUD on a separate database, ready for Postman.</p>
+<a class="button" href="/static/postman/hrm-api-lab.json" download data-testid="download-collection">Download Postman collection</a></div>
+<div class="cards">
+<div class="card"><h2>Credentials</h2><p><code>POST /api/lab/token</code><br><code>{"username":"lab","password":"lab123"}</code></p><p>Then send <code>Authorization: Bearer &lt;token&gt;</code>, or <code>X-API-Key: {{ key }}</code>.</p></div>
+<div class="card"><h2>Run it in Postman</h2><p>Import the file, open the collection and click Run. Each request has assertions in its post-response script.</p><p><a href="/docs">Open Swagger docs</a></p></div>
+</div>
+<div class="scroll"><table><tr><th>Method</th><th>Path (after /api/lab)</th><th>Success</th><th>Practise</th></tr>
+{% for m, p, s, n in [('GET','/employees','200','search, department, sort, order, page, limit'),('GET','/employees/{id}','200','path parameter, 404'),('POST','/employees','201','body, Location header, 409, 422'),('PUT','/employees/{id}','200','full replace'),('PATCH','/employees/{id}','200','partial update, 400'),('DELETE','/employees/{id}','204','empty response'),('POST','/reset','200','restore sample data')] %}
+<tr><td><span class="pill">{{ m }}</span></td><td><code>{{ p }}</code></td><td>{{ s }}</td><td>{{ n }}</td></tr>{% endfor %}</table></div>
+
+<div class="card"><h2>Which API key do I use?</h2>
+<p>Use <code>{{ key }}</code>. It belongs to this practice app. You do <strong>not</strong> need a Postman API key.</p></div>
+
+<h2>Send your first POST request</h2>
+<ol>
+<li>In Postman, create a request and choose <strong>POST</strong>.</li>
+<li>URL: <code>{{ request.base_url }}api/lab/employees</code></li>
+<li>Headers tab: key <code>X-API-Key</code>, value <code>{{ key }}</code>.</li>
+<li>Body tab: choose <strong>raw</strong> and <strong>JSON</strong>, then paste the body below.</li>
+<li>Click <strong>Send</strong>. Expect <strong>201 Created</strong>. Sending it again gives <strong>409</strong> because the email exists.</li>
+</ol>
+<div class="code"><pre>{
+  "first_name": "Ravi",
+  "last_name": "Mehta",
+  "email": "ravi@lab.test",
+  "department": "QA",
+  "salary": 55000
+}</pre></div>
+
+<h2>Add assertions</h2>
+<p>Paste into Scripts, then Post-response.</p>
+<div class="code"><pre>pm.test("Status is 201", () => pm.response.to.have.status(201));
+pm.test("Has an id", () => pm.expect(pm.response.json().id).to.be.a("number"));
+pm.test("Department is QA", () => pm.expect(pm.response.json().department).to.eql("QA"));
+pm.collectionVariables.set("id", pm.response.json().id);</pre></div>
+
+<h2>Then read, change and delete</h2>
+<div class="scroll"><table><tr><th>Do this</th><th>Request (after /api/lab)</th><th>Expect</th></tr>
+{% for a, r, x in [('Read one','GET /employees/{id}','200'),('Search','GET /employees?search=ra','200'),('Filter and sort','GET /employees?department=QA&sort=salary&order=desc','200'),('Paginate','GET /employees?page=2&limit=3','200'),('Replace, all fields','PUT /employees/{id}','200'),('Change one field: {"salary": 60000}','PATCH /employees/{id}','200'),('Delete','DELETE /employees/{id}','204'),('Read it again','GET /employees/{id}','404'),('Restore sample data','POST /reset','200')] %}<tr><td>{{ a }}</td><td><code>{{ r }}</code></td><td>{{ x }}</td></tr>{% endfor %}</table></div>
+<p>PUT, PATCH, DELETE and reset need the same X-API-Key header. GET does not.</p>
+
+<h2 id="behind">What happens behind the scenes</h2>
+<p>Postman sends an HTTP request. FastAPI matches the method and path to one Python function in <code>app/routers/lab.py</code>, checks the key or token, validates the input, reads or writes <code>api_lab.db</code> and returns JSON with a status code.</p>
+<div class="code"><pre>Postman → FastAPI route → auth check → validation → database → JSON response</pre></div>
+<p>GET, POST, PUT, PATCH and DELETE are standard HTTP methods. You pick one in the dropdown beside the URL in Postman. The server decides what each does, using a line above each function:</p>
+<div class="code"><pre>@api.post("/employees", status_code=201, dependencies=[Depends(auth)])
+def create(body: EmployeeIn, ...):</pre></div>
+
+<h2 id="token">Get your token or key</h2>
+<ol><li>Fixed key: add the header <code>X-API-Key: {{ key }}</code>. Nothing to generate.</li>
+<li>Or generate a token: POST <code>/api/lab/token</code> with body <code>{"username":"lab","password":"lab123"}</code>.</li>
+<li>Copy <code>token</code> from the response.</li>
+<li>In your next request open Authorization, choose Bearer Token and paste it.</li>
+<li>To skip copying, add this to the token request’s post-response script, then use <code>{% raw %}{{token}}{% endraw %}</code>:</li></ol>
+<div class="code"><pre>pm.collectionVariables.set("token", pm.response.json().token);</pre></div>
+
+{% for title, intro, items in [
+ ('GET: read data','No key needed. GET never changes data.',[
+  ('All employees','GET /employees','','200, with total, page, limit and data'),
+  ('One employee (path parameter)','GET /employees/1','','200'),
+  ('Search by name (query parameter)','GET /employees?search=ma','','200, matching first or last names'),
+  ('Filter by department','GET /employees?department=IT','','200'),
+  ('Sort by salary','GET /employees?sort=salary&order=desc','','200, highest first'),
+  ('Second page','GET /employees?page=2&limit=2','','200, header X-Total-Count shows the total'),
+  ('Missing id','GET /employees/9999','','404'),
+  ('Bad limit','GET /employees?limit=500','','422')]),
+ ('POST: create data','Needs the key or token. Body tab, raw, JSON.',[
+  ('Create an employee','POST /employees','{"first_name":"Ravi","last_name":"Mehta","email":"ravi@lab.test","department":"QA","salary":55000}','201 and a Location header'),
+  ('Same email again','POST /employees','the same body','409'),
+  ('Missing fields','POST /employees','{"first_name":"Ravi"}','422'),
+  ('No key or token','POST /employees','valid body, no auth header','401'),
+  ('Unknown field','POST /employees','valid body plus "age": 24','422')]),
+ ('PUT: replace a record','Send every field. Needs auth.',[
+  ('Replace employee 1','PUT /employees/1','{"first_name":"Maya","last_name":"Iyer","email":"maya@lab.test","department":"IT","salary":70000}','200'),
+  ('Only one field','PUT /employees/1','{"salary":1}','422'),
+  ('Missing id','PUT /employees/9999','a full body','404')]),
+ ('PATCH: change part of a record','Send only what changes. Needs auth.',[
+  ('Change salary','PATCH /employees/1','{"salary":60000}','200'),
+  ('Change department','PATCH /employees/1','{"department":"HR"}','200'),
+  ('Empty body','PATCH /employees/1','{}','400'),
+  ('Negative salary','PATCH /employees/1','{"salary":-5}','422')]),
+ ('DELETE and reset','Needs auth.',[
+  ('Delete employee 2','DELETE /employees/2','','204, empty body'),
+  ('Delete it again','DELETE /employees/2','','404'),
+  ('Restore sample data','POST /reset','','200')]),
+ ('Users and login','The lab user only gets tokens.',[
+  ('Lab token','POST /token','{"username":"lab","password":"lab123"}','200'),
+  ('Wrong password','POST /token','{"username":"lab","password":"no"}','401')])] %}
+<h2>{{ title }}</h2><p>{{ intro }}</p>
+{% for name, line, body, expect in items %}<details class="card" style="padding:.8rem 1.25rem;margin:.5rem 0"><summary><strong>{{ name }}</strong> <code>{{ line.replace(' /', ' /api/lab/') }}</code></summary>
+{% if body %}<p>Body: <code>{{ body }}</code></p>{% endif %}<p>Expect: {{ expect }}</p>
+<div class="code"><pre>pm.test("{{ name }}", () => pm.response.to.have.status({{ expect[:3] }}));</pre></div></details>{% endfor %}
+{% endfor %}
+<p>The HRM app’s own user (<code>admin</code>) has separate login routes: <code>POST /api/auth/login</code> and <code>/api/auth/logout</code>.</p>
+
+<h2>Field rules</h2>
+<p>Names: 1 to 50 characters. Email: valid and unique. Department: QA, IT, HR, Sales or Finance. Salary: whole number from 0 to 10000000. Extra fields are refused.</p>
+
+<h2>If something fails</h2>
+<div class="scroll"><table><tr><th>You see</th><th>Cause and fix</th></tr>
+{% for a, b in [('Could not send request','The server is not running. Start it first.'),('401','The key or token is missing or wrong.'),('404','No employee has that id, or the URL is wrong.'),('409','That email is already used. Change it.'),('422','A field is missing or breaks a rule. Read the response body.'),('400','PATCH was sent with an empty object.')] %}<tr><td>{{ a }}</td><td>{{ b }}</td></tr>{% endfor %}</table></div>
+{% endblock %}

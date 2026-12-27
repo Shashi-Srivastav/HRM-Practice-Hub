@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HRM Practice Hub</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
+  <link rel="stylesheet" href="/static/css/app.css?v=8">
+</head>
+<body>
+  <nav>
+    <b class="brand">HRM Hub</b>
+    {% set path = request.url.path %}
+    {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/documentation','docs','Documentation','/documentation'), ('/future','future','Coming Soon','/future')] %}
+    <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
+    <details class="theme">
+      <summary id="theme-toggle" data-testid="theme-select">Theme</summary>
+      <div id="theme-menu">
+        <button type="button" data-value="auto" data-testid="theme-auto">Auto</button>
+        <button type="button" data-value="christmas" data-testid="theme-christmas">Christmas</button>
+        <button type="button" data-value="winter" data-testid="theme-winter">Winter</button>
+        <button type="button" data-value="summer" data-testid="theme-summer">Summer</button>
+        <button type="button" data-value="off" data-testid="theme-off">No effects</button>
+      </div>
+    </details>
+  </nav>
+  <main>{% block content %}{% endblock %}</main>
+  <footer>
+    <div class="cols">
+      <div><b class="brand">HRM Hub</b><p>A practice app for UI, API and AI-assisted testing.</p></div>
+      {% for title, links in [('Practice', [('UI automation','/automation'),('API testing','/api-testing'),('AI automation','/ai')]),
+        ('API', [('Swagger docs','/docs'),('API reference','/redoc'),('Postman collection','/static/postman/hrm-api-lab.json')]),
+        ('Learn', [('Playwright','https://playwright.dev/python/'),('Postman docs','https://learning.postman.com/'),('FastAPI','https://fastapi.tiangolo.com/'),('Gemini API','https://ai.google.dev/')]),
+        ('Account', [('Log in','/login'),('Log out','/logout'),('Coming soon','/future')])] %}
+      <div><h4>{{ title }}</h4>{% for label, url in links %}<a href="{{ url }}">{{ label }}</a>{% endfor %}</div>{% endfor %}
+    </div>
+    {% set s = site() %}
+    <div class="bottom" data-testid="credits">
+      <span>© 2026 HRM Practice Hub. Sample data only.</span>
+      <span>Built by <strong>{{ s.name or 'the project owner' }}</strong> with Claude. No hand-written code.</span>
+      <span class="row">{% if s.github %}<a href="{{ s.github }}" target="_blank" rel="noopener" data-testid="owner-github">GitHub profile</a>{% endif %}{% if s.chat %}<a href="{{ s.chat }}" target="_blank" rel="noopener">Build chat</a>{% endif %}<a href="#">Back to top</a></span>
+    </div>
+  </footer>
+  <canvas id="season" aria-hidden="true"></canvas>
+  <div id="season-hint" hidden>Sweep along the bottom to roll a snowball. Double-click it to remove.</div>
+  <script src="/static/js/themes.js?v=2"></script>
+</body>
+</html>
