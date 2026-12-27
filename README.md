@@ -1,17 +1,9 @@
-# HRM Practice Hub
+# HRM Practice Hub: complete project documentation
 
-
-A practice HR app (FastAPI) with a UI automation framework (Python, pytest, Playwright, Page Object Model).
-Full project details: [documentation](docs/HRM_Practice_Hub_Documentation.md). Framework rules: [automation/FRAMEWORK.md](automation/FRAMEWORK.md).
-=======
 Version 11, 27 December 2026. This one file describes the idea, design, behaviour, history and full source of the project.
 
+## 0. Instructions for any AI model reading this
 
-## 1. Run the tests
-
-
-From the project folder, in PowerShell:
-=======
 1. Treat this file as the source of truth. `docs/BLUEPRINT.md` and `README.md` in the project are older.
 2. The owner is a fresher building a portfolio for test automation job interviews. Explain simply.
 3. Keep the stack, folder structure, names, design tokens and `data-testid` values unless the owner asks to change them.
@@ -253,40 +245,23 @@ flowchart TD
 **Not built yet (roadmap, from the blueprint):** Playwright UI tests with Page Object Model, pytest API tests, GitHub Actions, README screenshots, online deployment, Coming Soon content, HRM employee and leave REST API. Building the Playwright tests is the most useful next step for interviews.
 
 ## 11. Run, rebuild and extend
->>>>>>> 3aa086c (update v12)
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\automation\run.ps1          # functional tests
-powershell -ExecutionPolicy Bypass -File .\automation\run.ps1 smoke    # quick check
-powershell -ExecutionPolicy Bypass -File .\automation\run.ps1 bug      # planted defects
+cd "<your project folder>"
+python -m venv .venv          # first time only
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
 ```
 
-The first run installs packages and Chromium. A browser opens and performs the steps. The app is started for you if it is not already running.
+Open http://127.0.0.1:8000. Do not move a `.venv`; delete and recreate it.
 
-| Suite | Expected result |
-|---|---|
-| default | all pass |
-| smoke | all pass |
-| bug | all **fail**, because the defects are deliberate |
+**Rebuild from this file:** create each file in section 12 at its path, then add empty `app/__init__.py` and `app/routers/__init__.py`, and run the commands above.
 
-## 2. See the results
+**Add a section:** add a router (include it in `main.py`), a template extending `base.html`, a header entry and a footer link, reuse the classes `.hero`, `.cards`, `.card`, `.pill`, `.scroll`, give each control a `data-testid`, then update this file.
 
-| File in `automation\reports` | What it shows |
-|---|---|
-| `report.html` (opens after `run.ps1`) | pass and fail list, duration, error text |
-| `defects.md` | one row per failure |
-| `junit.xml` | results for CI tools |
-| `artifacts\` | screenshot and trace of each failed test |
+### Code size by type (lines)
 
-<<<<<<< HEAD
-Each run replaces the previous reports.
-
-Watch one test slowly:
-
-```powershell
-cd automation
-.\.venv\Scripts\python.exe -m pytest -k test_create --headed --slowmo 800
-=======
 ```mermaid
 pie showData
   "Python" : 1123
@@ -294,45 +269,30 @@ pie showData
   "JSON" : 377
   "CSS" : 77
   "JavaScript" : 178
->>>>>>> 3aa086c (update v12)
 ```
 
-Replay a failure step by step (use the path of a `trace.zip` inside `reports\artifacts`):
+### Test ID patterns in the templates
 
-```powershell
-.\.venv\Scripts\python.exe -m playwright show-trace <path to trace.zip>
-```
+Values with `{{ }}` are filled in per row or item.
 
-<<<<<<< HEAD
-## 3. How it works
-=======
 `accordion`, `action-result`, `add-item`, `ai-left`, `ai-result`, `ai-source`, `ai-title`, `ai-{{ id }}-input`, `ai-{{ id }}-run`, `api-title`, `autosuggest`, `btn-target`, `btn-{{ id }}`, `bug-all`, `bug-count`, `bug-count-btn`, `bug-email`, `bug-email-btn`, `bug-email-msg`, `bug-item-{{ i }}`, `bug-label`, `bug-list`, `bug-password`, `bug-save`, `bug-save-msg`, `bug-sort-btn`, `bug-total`, `check-{{ c|lower }}`, `credits`, `date`, `delayed`, `delete-{{ e.id }}`, `disabled`, `docs-title`, `download`, `download-collection`, `download-docs`, `drag`, `drop`, `dropdown`, `edit-{{ e.id }}`, `emp-custom-department`, `emp-department`, `emp-save`, `emp-{{ f }}`, `employee-row`, `employee-table`, `form-reset`, `form-result`, `form-submit`, `home-login`, `home-logout`, `home-open`, `hover`, `iframe`, `item-list`, `leave-employee`, `leave-end`, `leave-reason`, `leave-row`, `leave-start`, `leave-submit`, `leave-table`, `load`, `load-result`, `load-sample-employees`, `load-sample-leave`, `login-error`, `login-password`, `login-submit`, `login-username`, `logout`, `menu-{{ key }}`, `message`, `modal`, `modal-close`, `modal-open`, `multiselect`, `nav-login`, `nav-logout`, `nav-{{ id }}`, `new-tab`, `number`, `owner-github`, `page-title`, `password`, `radio-{{ loop.index }}`, `readonly`, `remove-item`, `scroll-box`, `search-button`, `search-input`, `search-reset`, `shadow-host`, `shadow-input`, `slider`, `sort-name`, `status-{{ l.id }}`, `tab-1`, `tab-2`, `tab-panel`, `text`, `textarea`, `theme-auto`, `theme-christmas`, `theme-off`, `theme-select`, `theme-summer`, `theme-winter`, `tooltip`, `upload`, `{{ s }}-{{ l.id }}`
->>>>>>> 3aa086c (update v12)
 
-1. `conftest.py` starts the app if needed and logs in once.
-2. A test asks for fixtures, for example a fresh employee.
-3. Page objects in `pages\` perform the clicks and typing.
-4. The test checks the outcome with `expect`, which waits automatically.
-5. Test data is removed afterwards and the reports are written.
+## 12. Source code
 
-| Folder or file | Purpose |
-|---|---|
-| `config.py` | URL and login |
-| `pages\` | one class per screen |
-| `tests\` | the test cases |
-| `utils\data.py` | unique test data |
+### FILE: requirements.txt
 
-## 4. Run on GitHub (CI)
+~~~~
+fastapi
+uvicorn[standard]
+sqlalchemy
+jinja2
+python-multipart
+itsdangerous
+python-dotenv
+~~~~
 
-`.github/workflows/ui-tests.yml` runs the functional tests on every push and pull request.
+### FILE: .gitignore
 
-<<<<<<< HEAD
-```powershell
-git add .
-git commit -m "Add UI automation framework"
-git push
-```
-=======
 ~~~~
 .venv/
 __pycache__/
@@ -341,17 +301,9 @@ __pycache__/
 .secret_key
 reports/
 ~~~~
->>>>>>> 3aa086c (update v12)
 
-If there is no GitHub repository yet, create an empty one on github.com first, then:
+### FILE: .vercelignore
 
-<<<<<<< HEAD
-```powershell
-git branch -M main
-git remote add origin https://github.com/Shashi-Srivastav/hrm-practice-hub.git
-git push -u origin main
-```
-=======
 ~~~~
 .venv/
 .env
@@ -361,31 +313,21 @@ __pycache__/
 reports/
 automation/
 ~~~~
->>>>>>> 3aa086c (update v12)
 
-Open the repository's **Actions** tab, click the run, and download **reports** at the bottom.
+### FILE: app/static/favicon.svg
 
-## 5. Deploy
+~~~~
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#5146e5"/><stop offset="1" stop-color="#8b3ff0"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g)"/><path d="M17 16v32M17 32h30M47 16v32" stroke="#fff" stroke-width="8" stroke-linecap="round"/></svg>
+~~~~
 
-The framework is not hosted: it runs on your computer or in GitHub Actions. To publish the app:
+### FILE: .env.example
 
-```powershell
-npx vercel@latest --prod
-```
+~~~~
+SECRET_KEY=change-me
+~~~~
 
-To test the published site, set the address and run again. Its data is temporary, so some tests may fail there:
+### FILE: app/main.py
 
-<<<<<<< HEAD
-```powershell
-$env:BASE_URL = "https://your-app.vercel.app"
-powershell -ExecutionPolicy Bypass -File .\automation\run.ps1 smoke
-Remove-Item Env:BASE_URL
-```
-
-## 6. Versions and contributing
-
-Every version is on the [Releases](../../releases) page; see the [changelog](CHANGELOG.md). Issues and pull requests are welcome: read [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [MIT](LICENSE).
-=======
 ~~~~
 import os
 import secrets
@@ -2732,4 +2674,3 @@ jobs:
         with: {name: reports, path: "**/reports"}
 ~~~~
 
->>>>>>> 3aa086c (update v12)
