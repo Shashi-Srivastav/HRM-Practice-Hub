@@ -1,9 +1,10 @@
 import json
 import time
+from xml.etree import ElementTree
 from datetime import date
 from pathlib import Path
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from ..auth import check_password
@@ -199,6 +200,40 @@ def set_leave(request: Request, leave_id: int, status: str, db: Session = Depend
 @router.get("/documentation")
 def documentation(request: Request):
     return page(request, "documentation.html")
+
+
+def read_results(path: Path):
+    """Turn a JUnit XML report into rows for the framework page."""
+    rows = []
+    for case in ElementTree.parse(path).iter("testcase"):
+        failed = case.find("failure") is not None or case.find("error") is not None
+        rows.append({"name": case.get("name"), "file": case.get("classname", "").split(".")[-1],
+                     "time": round(float(case.get("time", 0)), 1), "status": "failed" if failed else "passed",
+                     "planted": "planted" in case.get("classname", "")})
+    return rows
+
+
+@router.get("/framework")
+def framework(request: Request):
+    data = json.loads(Path("app/framework.json").read_text(encoding="utf-8"))
+    live = Path("automation/reports/junit.xml")
+    source = f"Snapshot of a run on {data['date']}"
+    if live.exists():
+        try:
+            data["results"], source = read_results(live), "Your latest local run"
+        except ElementTree.ParseError:
+            pass
+    passed = sum(r["status"] == "passed" for r in data["results"])
+    return page(request, "framework.html", source=source, passed=passed,
+                failed=len(data["results"]) - passed, has_report=Path("automation/reports/report.html").exists(), **data)
+
+
+@router.get("/framework/report")
+def framework_report(request: Request):
+    report = Path("automation/reports/report.html")
+    if "user" not in request.session:
+        return go("/login")
+    return FileResponse(report) if report.exists() else go("/framework")
 
 
 @router.get("/future")

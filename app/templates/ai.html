@@ -23,7 +23,7 @@
  ('Limits', ['20 calls in 24 hours, 15 seconds apart, one at a time.', 'Up to 2,000 characters. Repeating an input reuses the saved answer until restart.', 'AI is switched off on the public Vercel site.']),
  ('Warnings', ['AI can be wrong or invent selectors.', 'Never paste passwords, keys, personal or company data.', 'Never commit .env. Change the key if it is ever exposed.', 'App limits cannot protect a leaked key. Keep billing off for practice.']),
  ('Do not', ['Do not script repeated requests or share your login.', 'Do not present AI output as your own checked work before checking it.'])] %}
-<details class="card" style="margin:.5rem 0;padding:1rem 1.25rem" {{ 'open' if loop.first }}><summary><strong>{{ title }}</strong></summary><ul>{% for i in items %}<li>{{ i }}</li>{% endfor %}</ul></details>
+<div class="card" style="margin:1rem 0"><h2>{{ title }}</h2><ul>{% for i in items %}<li>{{ i }}</li>{% endfor %}</ul></div>
 {% endfor %}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>

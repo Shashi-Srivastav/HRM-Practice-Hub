@@ -74,3 +74,13 @@ footer h4{margin:0 0 .6rem}footer .cols a{display:block;padding:.2rem 0;color:va
 #theme-menu button:hover{background:var(--soft);color:var(--brand)}
 #theme-menu button[aria-pressed=true]{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff}
 @media(max-width:46rem){#theme-menu{left:0;right:auto}}
+.story{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center;margin:5rem 0}
+.story:nth-of-type(odd) .scene{order:2}
+.story.wait{opacity:0;transform:translateY(40px);transition:.7s}.story.wait.in{opacity:1;transform:none}
+.scene{perspective:900px;padding:1rem}
+.screen{transform:rotateY(10deg) rotateX(4deg);transition:transform .2s;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:1.25rem;box-shadow:0 30px 60px #2b27703d;display:grid;gap:.7rem}
+.story:nth-of-type(odd) .screen{transform:rotateY(-10deg) rotateX(4deg)}
+.dots i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--brand2);margin-right:6px;opacity:.6}
+.line{background:var(--soft);border-radius:10px;padding:.7rem 1rem;font:600 .9rem "JetBrains Mono",monospace}
+.line:nth-child(3){background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff}
+@media(max-width:46rem){.story{grid-template-columns:1fr;gap:1rem;margin:3rem 0}.story .scene{order:0!important}}

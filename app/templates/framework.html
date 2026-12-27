@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block content %}
+<div class="hero"><h1 data-testid="framework-title">Automation framework</h1>
+<p>UI automation with Python, pytest, Playwright and the Page Object Model.</p>
+{% if has_report %}<a class="button" href="/framework/report" data-testid="full-report">Open full HTML report</a>{% endif %}</div>
+<div class="cards">{% for n, l in [(results|length,'tests'),(passed,'passed'),(failed,'failed')] %}<div class="card" style="text-align:center"><h1>{{ n }}</h1><p>{{ l }}</p></div>{% endfor %}</div>
+<p><span class="pill">{{ source }}</span> Tests in the planted bugs file are meant to fail.</p>
+<div class="scroll" style="max-height:30rem;overflow:auto"><table data-testid="results"><tr><th>Test</th><th>File</th><th>Seconds</th><th>Result</th></tr>
+{% for r in results %}<tr><td>{{ r.name }}</td><td>{{ r.file }}</td><td>{{ r.time }}</td><td style="color:{{ '#1f9d55' if r.status == 'passed' else '#e5484d' }};font-weight:700">{{ r.status }}{{ ' (planted bug)' if r.planted and r.status == 'failed' }}</td></tr>{% endfor %}</table></div>
+<h2>How a run works</h2>
+<div class="cards">{% for t, d in [('Start','conftest.py starts the app if needed and logs in once.'),('Act','Page objects click and type.'),('Assert','Tests check results with automatic waiting.'),('Report','HTML, JUnit XML, screenshots, traces and defects.md.')] %}<div class="card"><h2>{{ t }}</h2><p>{{ d }}</p></div>{% endfor %}</div>
+<h2>Run it</h2>
+<div class="code"><pre>powershell -ExecutionPolicy Bypass -File .\automation\run.ps1
+powershell -ExecutionPolicy Bypass -File .\automation\run.ps1 bug</pre></div>
+<p>Each run replaces the results, so run the default suite last to show passing tests.</p>
+<h2>The code</h2>
+{% for f in files %}<h2><code>{{ f.path }}</code></h2><div class="code"><pre style="max-height:22rem;overflow:auto">{{ f.text }}</pre></div>{% endfor %}
+{% endblock %}
