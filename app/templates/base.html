@@ -5,7 +5,7 @@
   <title>HRM Practice Hub</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
-  <link rel="stylesheet" href="/static/css/app.css?v=6">
+  <link rel="stylesheet" href="/static/css/app.css?v=7">
 </head>
 <body>
   <nav>
@@ -13,6 +13,7 @@
     {% set path = request.url.path %}
     {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/documentation','docs','Documentation','/documentation'), ('/future','future','Coming Soon','/future')] %}
     <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
+    <select id="theme" aria-label="Season theme" data-testid="theme-select"><option value="auto">Theme: auto</option><option value="christmas">Christmas</option><option value="winter">Winter ice</option><option value="summer">Summer</option><option value="off">No effects</option></select>
   </nav>
   <main>{% block content %}{% endblock %}</main>
   <footer>
@@ -31,5 +32,8 @@
       <span class="row">{% if s.github %}<a href="{{ s.github }}" target="_blank" rel="noopener" data-testid="owner-github">GitHub profile</a>{% endif %}{% if s.chat %}<a href="{{ s.chat }}" target="_blank" rel="noopener">Build chat</a>{% endif %}<a href="#">Back to top</a></span>
     </div>
   </footer>
+  <canvas id="season" aria-hidden="true"></canvas>
+  <div id="season-hint" hidden>Hold on empty space to roll a snowball. Stack three.</div>
+  <script src="/static/js/themes.js?v=1"></script>
 </body>
 </html>
