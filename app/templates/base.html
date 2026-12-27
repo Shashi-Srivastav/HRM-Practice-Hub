@@ -5,7 +5,7 @@
   <title>HRM Practice Hub</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
-  <link rel="stylesheet" href="/static/css/app.css?v=7">
+  <link rel="stylesheet" href="/static/css/app.css?v=8">
 </head>
 <body>
   <nav>
@@ -13,7 +13,16 @@
     {% set path = request.url.path %}
     {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/documentation','docs','Documentation','/documentation'), ('/future','future','Coming Soon','/future')] %}
     <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
-    <select id="theme" aria-label="Season theme" data-testid="theme-select"><option value="auto">Theme: auto</option><option value="christmas">Christmas</option><option value="winter">Winter ice</option><option value="summer">Summer</option><option value="off">No effects</option></select>
+    <details class="theme">
+      <summary id="theme-toggle" data-testid="theme-select">Theme</summary>
+      <div id="theme-menu">
+        <button type="button" data-value="auto" data-testid="theme-auto">Auto</button>
+        <button type="button" data-value="christmas" data-testid="theme-christmas">Christmas</button>
+        <button type="button" data-value="winter" data-testid="theme-winter">Winter</button>
+        <button type="button" data-value="summer" data-testid="theme-summer">Summer</button>
+        <button type="button" data-value="off" data-testid="theme-off">No effects</button>
+      </div>
+    </details>
   </nav>
   <main>{% block content %}{% endblock %}</main>
   <footer>
@@ -33,7 +42,7 @@
     </div>
   </footer>
   <canvas id="season" aria-hidden="true"></canvas>
-  <div id="season-hint" hidden>Hold on empty space to roll a snowball. Stack three.</div>
-  <script src="/static/js/themes.js?v=1"></script>
+  <div id="season-hint" hidden>Sweep along the bottom to roll a snowball. Double-click it to remove.</div>
+  <script src="/static/js/themes.js?v=2"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 # HRM Practice Hub: complete project documentation
 
-Version 7, 27 December 2026. This one file describes the idea, design, behaviour, history and full source of the project.
+Version 8, 27 December 2026. This one file describes the idea, design, behaviour, history and full source of the project.
 
 ## 0. Instructions for any AI model reading this
 
@@ -113,7 +113,7 @@ Direction: calm, product-grade interface. Soft indigo glow at the top, white car
 - **Width:** content max 72rem, centred.
 - **Motion:** cards that are links lift 3px on hover; reduced-motion preference is respected.
 - **Theme:** follows the operating system (`prefers-color-scheme`); there is no toggle.
-- **Season effects:** header picker (auto, Christmas, winter ice, summer, none) in `app/static/js/themes.js`. A canvas with `pointer-events: none` draws falling snow and a snow pile, ice shards, or a sun. Holding the mouse on empty space makes a snowball; three stacked make a snowman. Auto picks by month and is off under browser automation. The choice is stored in localStorage.
+- **Season effects:** a custom header menu (`.theme`, test IDs `theme-select`, `theme-christmas`, `theme-winter`, `theme-summer`, `theme-auto`, `theme-off`) drives `app/static/js/themes.js`. Effects are light and drawn on a canvas with `pointer-events: none`. Christmas: falling snow piles at the bottom; sweeping the mouse along the bottom rolls it into a ball; double-clicking a ball removes it. Winter: six-armed stellar dendrite crystals. Summer: a half sun cut off at the top right, faint glow and a few particles. Auto picks by month and is off under browser automation. There is no snowman.
 - **Responsive:** below 46rem the hub menu stacks above content, header stops being sticky, footer becomes two columns.
 
 ### Header
@@ -259,17 +259,17 @@ Open http://127.0.0.1:8000. Do not move a `.venv`; delete and recreate it.
 ```mermaid
 pie showData
   "Python" : 641
-  "HTML" : 254
+  "HTML" : 263
   "JSON" : 377
-  "CSS" : 72
-  "JavaScript" : 161
+  "CSS" : 77
+  "JavaScript" : 171
 ```
 
 ### Test ID patterns in the templates
 
 Values with `{{ }}` are filled in per row or item.
 
-`accordion`, `action-result`, `add-item`, `ai-left`, `ai-result`, `ai-source`, `ai-title`, `ai-{{ id }}-input`, `ai-{{ id }}-run`, `api-title`, `autosuggest`, `btn-target`, `btn-{{ id }}`, `check-{{ c|lower }}`, `credits`, `date`, `delayed`, `delete-{{ e.id }}`, `disabled`, `docs-title`, `download`, `download-collection`, `download-docs`, `drag`, `drop`, `dropdown`, `edit-{{ e.id }}`, `emp-custom-department`, `emp-department`, `emp-save`, `emp-{{ f }}`, `employee-row`, `employee-table`, `form-reset`, `form-result`, `form-submit`, `home-login`, `hover`, `iframe`, `item-list`, `leave-employee`, `leave-end`, `leave-reason`, `leave-row`, `leave-start`, `leave-submit`, `leave-table`, `load`, `load-result`, `load-sample-employees`, `load-sample-leave`, `login-error`, `login-password`, `login-submit`, `login-username`, `logout`, `menu-{{ key }}`, `message`, `modal`, `modal-close`, `modal-open`, `multiselect`, `nav-{{ id }}`, `new-tab`, `number`, `owner-github`, `page-title`, `password`, `radio-{{ loop.index }}`, `readonly`, `remove-item`, `scroll-box`, `search-button`, `search-input`, `search-reset`, `shadow-host`, `shadow-input`, `slider`, `sort-name`, `status-{{ l.id }}`, `tab-1`, `tab-2`, `tab-panel`, `text`, `textarea`, `theme-select`, `tooltip`, `upload`, `{{ s }}-{{ l.id }}`
+`accordion`, `action-result`, `add-item`, `ai-left`, `ai-result`, `ai-source`, `ai-title`, `ai-{{ id }}-input`, `ai-{{ id }}-run`, `api-title`, `autosuggest`, `btn-target`, `btn-{{ id }}`, `check-{{ c|lower }}`, `credits`, `date`, `delayed`, `delete-{{ e.id }}`, `disabled`, `docs-title`, `download`, `download-collection`, `download-docs`, `drag`, `drop`, `dropdown`, `edit-{{ e.id }}`, `emp-custom-department`, `emp-department`, `emp-save`, `emp-{{ f }}`, `employee-row`, `employee-table`, `form-reset`, `form-result`, `form-submit`, `home-login`, `hover`, `iframe`, `item-list`, `leave-employee`, `leave-end`, `leave-reason`, `leave-row`, `leave-start`, `leave-submit`, `leave-table`, `load`, `load-result`, `load-sample-employees`, `load-sample-leave`, `login-error`, `login-password`, `login-submit`, `login-username`, `logout`, `menu-{{ key }}`, `message`, `modal`, `modal-close`, `modal-open`, `multiselect`, `nav-{{ id }}`, `new-tab`, `number`, `owner-github`, `page-title`, `password`, `radio-{{ loop.index }}`, `readonly`, `remove-item`, `scroll-box`, `search-button`, `search-input`, `search-reset`, `shadow-host`, `shadow-input`, `slider`, `sort-name`, `status-{{ l.id }}`, `tab-1`, `tab-2`, `tab-panel`, `text`, `textarea`, `theme-auto`, `theme-christmas`, `theme-off`, `theme-select`, `theme-summer`, `theme-winter`, `tooltip`, `upload`, `{{ s }}-{{ l.id }}`
 
 ## 12. Source code
 
@@ -995,7 +995,7 @@ router.include_router(api)
   <title>HRM Practice Hub</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
-  <link rel="stylesheet" href="/static/css/app.css?v=7">
+  <link rel="stylesheet" href="/static/css/app.css?v=8">
 </head>
 <body>
   <nav>
@@ -1003,7 +1003,16 @@ router.include_router(api)
     {% set path = request.url.path %}
     {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/documentation','docs','Documentation','/documentation'), ('/future','future','Coming Soon','/future')] %}
     <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
-    <select id="theme" aria-label="Season theme" data-testid="theme-select"><option value="auto">Theme: auto</option><option value="christmas">Christmas</option><option value="winter">Winter ice</option><option value="summer">Summer</option><option value="off">No effects</option></select>
+    <details class="theme">
+      <summary id="theme-toggle" data-testid="theme-select">Theme</summary>
+      <div id="theme-menu">
+        <button type="button" data-value="auto" data-testid="theme-auto">Auto</button>
+        <button type="button" data-value="christmas" data-testid="theme-christmas">Christmas</button>
+        <button type="button" data-value="winter" data-testid="theme-winter">Winter</button>
+        <button type="button" data-value="summer" data-testid="theme-summer">Summer</button>
+        <button type="button" data-value="off" data-testid="theme-off">No effects</button>
+      </div>
+    </details>
   </nav>
   <main>{% block content %}{% endblock %}</main>
   <footer>
@@ -1023,8 +1032,8 @@ router.include_router(api)
     </div>
   </footer>
   <canvas id="season" aria-hidden="true"></canvas>
-  <div id="season-hint" hidden>Hold on empty space to roll a snowball. Stack three.</div>
-  <script src="/static/js/themes.js?v=1"></script>
+  <div id="season-hint" hidden>Sweep along the bottom to roll a snowball. Double-click it to remove.</div>
+  <script src="/static/js/themes.js?v=2"></script>
 </body>
 </html>
 ~~~~
@@ -1358,11 +1367,16 @@ footer h4{margin:0 0 .6rem}footer .cols a{display:block;padding:.2rem 0;color:va
 .answer pre code{background:none;padding:0}
 .card>.code,main>.code pre{margin:0}
 #season{position:fixed;inset:0;pointer-events:none;z-index:4}
-#theme{width:auto;margin:0;padding:.3rem .6rem;border-radius:99px}
 #season-hint{position:fixed;left:.75rem;bottom:.75rem;z-index:6;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:.2rem .8rem;font-size:.8rem}
 #season-hint[hidden]{display:none}
-[data-season=christmas]{--soft-glow:#c62f3b14}[data-season=winter]{--soft-glow:#38a3e829}[data-season=summer]{--soft-glow:#ff9f1c29}
-[data-season]:not([data-season=off]) body{box-shadow:inset 0 0 9rem var(--soft-glow)}
+.theme{position:relative}
+.theme summary{list-style:none;cursor:pointer;font-weight:600;color:var(--brand);background:var(--soft);padding:.4rem .9rem;border-radius:99px}
+.theme summary::-webkit-details-marker{display:none}
+#theme-menu{position:absolute;right:0;top:calc(100% + .5rem);display:grid;gap:.2rem;min-width:11rem;padding:.4rem;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px #1a1c4026}
+#theme-menu button{background:none;color:var(--ink);text-align:left;padding:.5rem .8rem}
+#theme-menu button:hover{background:var(--soft);color:var(--brand)}
+#theme-menu button[aria-pressed=true]{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff}
+@media(max-width:46rem){#theme-menu{left:0;right:auto}}
 ~~~~
 
 ### FILE: app/static/css/hub.css
@@ -1424,12 +1438,13 @@ if ($('shadow')) $('shadow').attachShadow({ mode: 'open' }).innerHTML = '<input 
 
 ~~~~
 (() => {
-  const picker = document.getElementById('theme');
+  const picker = document.getElementById('theme-menu');
+  const toggle = document.getElementById('theme-toggle');
   const canvas = document.getElementById('season');
   const hint = document.getElementById('season-hint');
   const c = canvas.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W, H, theme, bits = [], pile = [], men = [], grow = null, t = 0;
+  let W, H, theme, choice, bits = [], pile = [], balls = [], t = 0;
 
   const read = () => { try { return localStorage.getItem('season'); } catch { return null; } };
   const auto = () => {
@@ -1438,17 +1453,16 @@ if ($('shadow')) $('shadow').attachShadow({ mode: 'open' }).innerHTML = '<input 
     return m === 11 ? 'christmas' : m < 2 ? 'winter' : m >= 3 && m <= 5 ? 'summer' : 'off';
   };
   const rand = (a, b) => a + Math.random() * (b - a);
-  const make = anywhere => ({ x: rand(0, W), y: anywhere ? rand(0, H) : -10, r: rand(1.5, 4), s: rand(.5, 1.6), a: rand(0, 6) });
-  const snowy = () => theme === 'christmas' || theme === 'winter';
+  const make = anywhere => ({ x: rand(0, W), y: anywhere ? rand(0, H) : -20, r: rand(1.5, 3), s: rand(.4, 1), a: rand(0, 6) });
 
   function start() {
-    theme = picker.value === 'auto' ? auto() : picker.value;
+    theme = choice === 'auto' ? auto() : choice;
     W = canvas.width = innerWidth; H = canvas.height = innerHeight;
-    document.documentElement.dataset.season = theme;
-    bits = theme === 'off' ? [] : Array.from({ length: Math.min(150, W / 8) }, () => make(true));
+    const count = { christmas: 60, winter: 28, summer: 14 }[theme] || 0;
+    bits = Array.from({ length: Math.round(Math.min(count, W / 14)) }, () => make(true));
     pile = new Array(Math.ceil(W / 8) + 1).fill(0);
-    men = []; grow = null;
-    hint.hidden = !snowy();
+    balls = [];
+    hint.hidden = theme !== 'christmas';
   }
 
   function circle(x, y, r, fill, line) {
@@ -1456,27 +1470,34 @@ if ($('shadow')) $('shadow').attachShadow({ mode: 'open' }).innerHTML = '<input 
     if (line) { c.strokeStyle = line; c.stroke(); }
   }
 
-  function flake(p) {
-    if (theme === 'christmas') return circle(p.x, p.y, p.r, '#fff', '#9db8e0');
-    if (theme === 'summer') return circle(p.x, p.y, p.r, 'rgba(255,170,40,.45)');
-    c.save(); c.translate(p.x, p.y); c.rotate(p.a); // ice shard
-    c.beginPath(); c.moveTo(0, -p.r * 2.5); c.lineTo(p.r, 0); c.lineTo(0, p.r * 2.5); c.lineTo(-p.r, 0); c.closePath();
-    c.fillStyle = 'rgba(150,215,255,.8)'; c.fill(); c.strokeStyle = '#4ba3d8'; c.stroke(); c.restore();
+  // Six-armed stellar dendrite, the shape of a real star snow crystal.
+  function crystal(p) {
+    const R = p.r * 3.5;
+    c.save(); c.translate(p.x, p.y); c.rotate(p.a);
+    c.strokeStyle = 'rgba(70,160,220,.65)'; c.lineWidth = 1;
+    for (let arm = 0; arm < 6; arm++) {
+      c.rotate(Math.PI / 3);
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -R);
+      for (const at of [.45, .72]) {
+        const side = R * (1 - at) * .7;
+        c.moveTo(-side, -R * at - side); c.lineTo(0, -R * at); c.lineTo(side, -R * at - side);
+      }
+      c.stroke();
+    }
+    c.restore();
   }
 
-  function snowman(m) {
-    const ice = theme === 'winter' ? '#d6f1ff' : '#fff';
-    let y = H - 20;
-    m.parts.forEach((r, i) => {
-      y -= r;
-      circle(m.x, y, r, ice, '#8fb0d8');
-      if (i === 2) {
-        circle(m.x - r / 3, y - r / 4, 2, '#222'); circle(m.x + r / 3, y - r / 4, 2, '#222');
-        c.fillStyle = '#f5821f'; c.beginPath(); c.moveTo(m.x, y); c.lineTo(m.x + r, y + 3); c.lineTo(m.x, y + 6); c.fill();
-        c.fillStyle = '#c62f3b'; c.fillRect(m.x - r, y + r - 4, r * 2, 6);
-      } else if (i === 1) { circle(m.x, y - 4, 2.5, '#333'); circle(m.x, y + 7, 2.5, '#333'); }
-      y -= r * .75;
-    });
+  function summer() {
+    const x = W, y = (document.querySelector('nav')?.offsetHeight || 60) + 40;
+    const glow = c.createRadialGradient(x, y, 20, x, y, 220);
+    glow.addColorStop(0, 'rgba(255,183,3,.18)'); glow.addColorStop(1, 'rgba(255,140,0,0)');
+    c.fillStyle = glow; c.fillRect(x - 220, y - 220, 220, 440);
+    c.strokeStyle = 'rgba(255,183,3,.8)'; c.lineWidth = 3;
+    for (let i = 0; i < 14; i++) {
+      const a = i * Math.PI / 7 + (still ? 0 : t / 300);
+      c.beginPath(); c.moveTo(x + Math.cos(a) * 42, y + Math.sin(a) * 42); c.lineTo(x + Math.cos(a) * 56, y + Math.sin(a) * 56); c.stroke();
+    }
+    c.lineWidth = 1; circle(x, y, 34, '#ffc83d'); // centred on the edge, so half is visible
   }
 
   function draw() {
@@ -1484,61 +1505,64 @@ if ($('shadow')) $('shadow').attachShadow({ mode: 'open' }).innerHTML = '<input 
     c.clearRect(0, 0, W, H);
     for (const p of bits) {
       if (!still) {
-        p.y += theme === 'summer' ? -p.s * .4 : p.s * (theme === 'winter' ? 2.2 : 1);
-        p.x += Math.sin(t / 50 + p.a) * .5; p.a += .01;
+        p.y += theme === 'summer' ? -p.s * .3 : p.s * .8;
+        p.x += Math.sin(t / 60 + p.a) * .3; p.a += .004;
       }
       const i = Math.max(0, Math.min(pile.length - 1, Math.round(p.x / 8)));
-      if (snowy() && p.y > H - pile[i]) {
-        if (pile[i] < 45) for (let d = -2; d <= 2; d++) if (pile[i + d] !== undefined) pile[i + d] += (3 - Math.abs(d)) * .25;
+      if (theme === 'christmas' && p.y > H - pile[i]) {
+        if (pile[i] < 28) for (let d = -2; d <= 2; d++) if (pile[i + d] !== undefined) pile[i + d] += (3 - Math.abs(d)) * .3;
         Object.assign(p, make(false));
       }
-      if (p.y < -20 || p.y > H + 10) Object.assign(p, make(false), theme === 'summer' ? { y: H } : {});
-      flake(p);
+      if (p.y < -25 || p.y > H + 20) Object.assign(p, make(false), theme === 'summer' ? { y: H } : {});
+      if (theme === 'christmas') circle(p.x, p.y, p.r, '#fff', '#9db8e0');
+      else if (theme === 'winter') crystal(p);
+      else circle(p.x, p.y, p.r, 'rgba(255,170,40,.35)');
     }
-    if (snowy()) {
+    if (theme === 'christmas') {
       c.beginPath(); c.moveTo(0, H);
       pile.forEach((h, i) => c.lineTo(i * 8, H - h));
-      c.lineTo(W, H); c.fillStyle = theme === 'winter' ? 'rgba(180,225,255,.9)' : 'rgba(255,255,255,.95)'; c.fill();
-      c.strokeStyle = '#9db8e0'; c.stroke();
+      c.lineTo(W, H); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#9db8e0'; c.stroke();
+      for (const b of balls) circle(b.x, H - b.r, b.r, '#fff', '#8fb0d8');
     }
-    if (theme === 'christmas') for (let x = 15, i = 0; x < W; x += 45, i++)
-      circle(x, 4 + Math.sin(x / 60) * 3, 4, ['#e5383b', '#2a9d5c', '#f4b400', '#3a86ff'][(i + Math.floor(t / 30)) % 4]);
-    if (theme === 'summer') {
-      const x = W - 80, y = 130, glow = c.createRadialGradient(x, y, 20, x, y, 420);
-      glow.addColorStop(0, 'rgba(255,183,3,.28)'); glow.addColorStop(1, 'rgba(255,140,0,0)');
-      c.fillStyle = glow; c.fillRect(0, 0, W, H);
-      c.strokeStyle = '#ffb703'; c.lineWidth = 4;
-      for (let i = 0; i < 12; i++) {
-        const a = i * Math.PI / 6 + (still ? 0 : t / 200);
-        c.beginPath(); c.moveTo(x + Math.cos(a) * 38, y + Math.sin(a) * 38); c.lineTo(x + Math.cos(a) * 54, y + Math.sin(a) * 54); c.stroke();
-      }
-      c.lineWidth = 1; circle(x, y, 30, '#ffc83d');
-    }
-    men.forEach(snowman);
-    if (grow) { grow.r = Math.min(34, grow.r + .5); circle(grow.x, grow.y, grow.r, '#fff', '#8fb0d8'); }
+    if (theme === 'summer') summer();
     requestAnimationFrame(draw);
   }
 
-  // Hold the mouse on empty space to grow a snowball, then release to drop it.
-  addEventListener('pointerdown', e => {
-    if (!snowy() || e.button || e.target.closest('a,button,input,select,textarea,label,summary,table,dialog,nav,[draggable],.box')) return;
-    e.preventDefault();
-    grow = { x: e.clientX, y: e.clientY, r: 8 };
+  // Sweep the mouse along the bottom to roll the fallen snow into a ball.
+  addEventListener('pointermove', e => {
+    if (theme !== 'christmas' || e.clientY < H - 60) return;
+    let ball = balls.find(b => Math.abs(b.x - e.clientX) < b.r + 30);
+    let got = 0;
+    const mid = Math.round(e.clientX / 8);
+    for (let i = mid - 3; i <= mid + 3; i++) if (pile[i] > 0) { got += pile[i]; pile[i] = 0; }
+    if (!ball && got > 2) balls.push(ball = { x: e.clientX, r: 4 });
+    if (ball) { ball.x = e.clientX; ball.r = Math.min(45, Math.sqrt(ball.r * ball.r + got * 2)); }
   });
-  addEventListener('pointermove', e => { if (grow) { grow.x = e.clientX; grow.y = e.clientY; } });
-  addEventListener('pointercancel', () => grow = null);
-  addEventListener('pointerup', () => {
-    if (!grow) return;
-    const man = men.find(m => m.parts.length < 3 && Math.abs(m.x - grow.x) < 50);
-    if (man) man.parts.push(Math.min(grow.r, man.parts.at(-1) * .75));
-    else men.push({ x: grow.x, parts: [grow.r] });
-    grow = null;
+  addEventListener('dblclick', e => {
+    balls = balls.filter(b => Math.hypot(e.clientX - b.x, e.clientY - (H - b.r)) > b.r + 4);
   });
 
-  picker.value = read() || 'auto';
-  picker.addEventListener('change', () => { try { localStorage.setItem('season', picker.value); } catch {} start(); });
+  function choose(value) {
+    choice = value;
+    picker.querySelectorAll('button').forEach(b => {
+      const on = b.dataset.value === value;
+      b.setAttribute('aria-pressed', on);
+      if (on) toggle.textContent = b.textContent + ' ▾';
+    });
+    start();
+  }
+  picker.addEventListener('click', e => {
+    const value = e.target.dataset.value;
+    if (!value) return;
+    try { localStorage.setItem('season', value); } catch {}
+    picker.parentElement.open = false;
+    choose(value);
+  });
+  addEventListener('click', e => { if (!e.target.closest('.theme')) picker.parentElement.open = false; });
   addEventListener('resize', start);
-  start(); draw();
+  const saved = read();
+  choose(['auto', 'christmas', 'winter', 'summer', 'off'].includes(saved) ? saved : 'auto');
+  draw();
 })();
 ~~~~
 
