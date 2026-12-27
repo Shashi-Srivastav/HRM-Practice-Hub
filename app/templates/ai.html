@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block content %}
+<h1 data-testid="ai-title">AI Automation</h1>
+<p>Using AI to speed up testing work, with a person checking every result.</p>
+{% for id, title, label, example in [
+ ('tests', 'Generate test cases and a script', 'Requirement', 'A user logs in with a username and password. A wrong password shows an error.'),
+ ('failure', 'Analyze a failed test', 'Error log', 'TimeoutError: locator get_by_test_id("login-submt") not found after 30000ms')] %}
+<h2>{{ title }}</h2>
+<form method="post" action="/ai" style="max-width:none">
+  <input type="hidden" name="tool" value="{{ id }}">
+  <label>{{ label }}<textarea name="text" rows="4" required maxlength="6000" data-testid="ai-{{ id }}-input">{{ text if tool == id else example }}</textarea></label>
+  <button data-testid="ai-{{ id }}-run">{{ title }}</button>
+</form>
+{% if tool == id %}<p><strong data-testid="ai-source">{{ source }}</strong></p>
+<pre data-testid="ai-result" style="white-space:pre-wrap;background:#fff;padding:1rem">{{ result }}</pre>{% endif %}
+{% endfor %}
+<h2>My workflow</h2>
+<ol><li>Give AI the requirement.</li><li>Review the test cases and remove wrong ones.</li><li>Run the Playwright script and fix the selectors.</li><li>Use AI to investigate failures, then confirm the cause myself.</li></ol>
+{% endblock %}
