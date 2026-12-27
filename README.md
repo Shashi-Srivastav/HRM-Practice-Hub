@@ -1,15 +1,15 @@
 # HRM Practice Hub
 
-<<<<<<< HEAD
+
 A practice HR app (FastAPI) with a UI automation framework (Python, pytest, Playwright, Page Object Model).
 Full project details: [documentation](docs/HRM_Practice_Hub_Documentation.md). Framework rules: [automation/FRAMEWORK.md](automation/FRAMEWORK.md).
 =======
 Version 11, 27 December 2026. This one file describes the idea, design, behaviour, history and full source of the project.
->>>>>>> 3aa086c (update v12)
+
 
 ## 1. Run the tests
 
-<<<<<<< HEAD
+
 From the project folder, in PowerShell:
 =======
 1. Treat this file as the source of truth. `docs/BLUEPRINT.md` and `README.md` in the project are older.

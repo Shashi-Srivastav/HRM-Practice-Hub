@@ -4,3 +4,6 @@ __pycache__/
 .env
 .secret_key
 reports/
+
+.env.local
+.vercel/
