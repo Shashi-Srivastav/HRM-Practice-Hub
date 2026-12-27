@@ -1,62 +1,121 @@
-import json
-import os
-import urllib.request
+import html, json, os, re, secrets, threading, time, urllib.request
 
 from dotenv import dotenv_values
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
+from sqlalchemy.orm import Mapped, mapped_column
 
+from ..database import Base, SessionLocal, engine
 from .pages import page
 
 router = APIRouter(include_in_schema=False)
+COOLDOWN, DAILY_LIMIT, MAX_INPUT = 15, 20, 2000
+lock = threading.Lock()  # one AI request at a time (single server process)
+cache: dict[str, str] = {}
+
+
+class AiCall(Base):
+    __tablename__ = "ai_calls"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[float]
+
+
+Base.metadata.create_all(engine)
 
 PROMPTS = {
-    "tests": "You are a QA engineer. For the requirement below, list positive, negative and "
-             "edge test cases, then give one Python Playwright pytest script for the main ones. "
-             "Do not invent selectors: mark unknown ones with TODO.\n\n",
-    "failure": "You are a QA engineer. Read this test failure and give: likely cause, "
-               "how to confirm it, a suggested fix, and a short bug report.\n\n",
-}
-SAMPLES = {
-    "tests": "1. Valid username and password opens the Employees page.\n"
-             "2. Wrong password shows an error.\n3. Empty fields are blocked.",
-    "failure": "Likely cause: the locator does not match any element.\n"
-               "Confirm: inspect the page for the data-testid.\nFix: correct the locator.",
+    "tests": "You are a QA engineer. For the requirement below, give short headed lists of "
+             "positive, negative and edge cases, then one Python Playwright pytest script. "
+             "Mark unknown selectors TODO. Use Markdown without tables.\n\n",
+    "failure": "You are a QA engineer. For this test failure give short headed sections: likely "
+               "cause, how to confirm, fix, bug report. Use Markdown without tables.\n\n",
 }
 
 
-def ask_ai(prompt: str) -> str:
-    env = {**os.environ, **dotenv_values(".env")}
-    model = env.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+def to_html(text: str) -> str:
+    """Escape everything first, then add a small set of Markdown formatting."""
+    out = []
+    for i, part in enumerate(re.split(r"```[\w-]*\n?", text)):
+        part = html.escape(part)
+        if i % 2:
+            out.append(f'<div class="code"><button type="button" class="copy">Copy</button><pre>{part}</pre></div>')
+            continue
+        for line in part.splitlines():
+            line = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", line.strip())
+            line = re.sub(r"`([^`]+)`", r"<code>\1</code>", line)
+            if not line or line == "---":
+                continue
+            if line.startswith("#"):
+                out.append(f"<h3>{line.lstrip('# ')}</h3>")
+            elif re.match(r"([-*]|\d+\.) ", line):
+                out.append(f'<p class="item">{re.sub(r"^[-*] ", "• ", line)}</p>')
+            else:
+                out.append(f"<p>{line}</p>")
+    return "".join(out)
+
+
+def usage() -> list[float]:
+    with SessionLocal() as db:
+        return [c.at for c in db.query(AiCall).filter(AiCall.at > time.time() - 86400)]
+
+
+def ask_ai(prompt: str, key: str, model: str) -> str:
     request = urllib.request.Request(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-        data=json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode(),
-        headers={"Content-Type": "application/json", "x-goog-api-key": env["GEMINI_API_KEY"]},
+        data=json.dumps({"contents": [{"parts": [{"text": prompt}]}],
+                         "generationConfig": {"maxOutputTokens": 4096}}).encode(),
+        headers={"Content-Type": "application/json", "x-goog-api-key": key},
     )
     with urllib.request.urlopen(request, timeout=60) as response:
         parts = json.load(response)["candidates"][0]["content"]["parts"]
     return "".join(p.get("text", "") for p in parts)
 
 
+def generate(prompt: str) -> tuple[str, str]:
+    env = {**os.environ, **dotenv_values(".env")}
+    if not env.get("GEMINI_API_KEY"):
+        return "No API key yet", "Add `GEMINI_API_KEY` to your `.env` file. No AI call was made."
+    if prompt in cache:
+        return "Saved answer, no new API call", cache[prompt]
+    if not lock.acquire(blocking=False):
+        return "Please wait", "Another request is still running."
+    try:
+        calls = usage()
+        if len(calls) >= DAILY_LIMIT:
+            return "Daily limit reached", f"{DAILY_LIMIT} calls used in the last 24 hours."
+        if calls and time.time() - max(calls) < COOLDOWN:
+            return "Too fast", f"Wait {COOLDOWN} seconds between calls."
+        with SessionLocal() as db:  # count before calling, so failures count too
+            db.add(AiCall(at=time.time()))
+            db.commit()
+        cache[prompt] = ask_ai(prompt, env["GEMINI_API_KEY"],
+                               env.get("GEMINI_MODEL", "gemini-3.5-flash-lite"))
+        return "AI draft, review before use", cache[prompt]
+    except Exception as error:
+        code = getattr(error, "code", type(error).__name__)
+        return "Request failed", f"Gemini did not answer (error {code}). No automatic retry."
+    finally:
+        lock.release()
+
+
+def view(request: Request, **data):
+    token = request.session.setdefault("csrf", secrets.token_hex(16))
+    return page(request, "ai.html", csrf=token, left=max(DAILY_LIMIT - len(usage()), 0),
+                limit=DAILY_LIMIT, max_input=MAX_INPUT, **data)
+
+
 @router.get("/ai")
 def ai_page(request: Request):
     if "user" not in request.session:
         return RedirectResponse("/login", 303)
-    return page(request, "ai.html")
+    return view(request)
 
 
 @router.post("/ai")
-def ai_run(request: Request, tool: str = Form(...), text: str = Form(..., max_length=6000)):
+def ai_run(request: Request, tool: str = Form(""), text: str = Form(""), csrf: str = Form("")):
     if "user" not in request.session:
         return RedirectResponse("/login", 303)
-    if tool not in PROMPTS:
+    token = request.session.get("csrf")
+    if not token or csrf != token or tool not in PROMPTS or not text.strip() or len(text) > MAX_INPUT:
         return RedirectResponse("/ai", 303)
-    key = {**os.environ, **dotenv_values(".env")}.get("GEMINI_API_KEY")
-    if not key:
-        source, result = "Fixed sample, not AI. Add GEMINI_API_KEY to .env.", SAMPLES[tool]
-    else:
-        try:
-            source, result = "Generated by AI. Review before use.", ask_ai(PROMPTS[tool] + text)
-        except Exception as error:
-            source, result = "The AI request failed.", str(error)
-    return page(request, "ai.html", tool=tool, text=text, source=source, result=result)
+    source, answer = generate(PROMPTS[tool] + text.strip())
+    return view(request, tool=tool, text=text, source=source, result=to_html(answer))

@@ -1,18 +1,31 @@
 {% extends "base.html" %}{% block content %}
 <h1 data-testid="ai-title">AI Automation</h1>
-<p>Using AI to speed up testing work, with a person checking every result.</p>
-{% for id, title, label, example in [
- ('tests', 'Generate test cases and a script', 'Requirement', 'A user logs in with a username and password. A wrong password shows an error.'),
- ('failure', 'Analyze a failed test', 'Error log', 'TimeoutError: locator get_by_test_id("login-submt") not found after 30000ms')] %}
-<h2>{{ title }}</h2>
-<form method="post" action="/ai" style="max-width:none">
-  <input type="hidden" name="tool" value="{{ id }}">
-  <label>{{ label }}<textarea name="text" rows="4" required maxlength="6000" data-testid="ai-{{ id }}-input">{{ text if tool == id else example }}</textarea></label>
+<p>AI writes the first draft. You check it. <span class="pill" data-testid="ai-left">{{ left }} of {{ limit }} calls left today</span></p>
+<div class="cards">
+{% for id, title, label, hint in [
+ ('tests', 'Generate test cases', 'Requirement', 'A user logs in with a username and password…'),
+ ('failure', 'Analyze a failed test', 'Error log', 'TimeoutError: locator not found…')] %}
+<form method="post" action="/ai" class="card ai">
+  <h2>{{ title }}</h2>
+  <input type="hidden" name="tool" value="{{ id }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ label }}<textarea name="text" rows="5" required maxlength="{{ max_input }}" placeholder="{{ hint }}" data-testid="ai-{{ id }}-input">{{ text if tool == id }}</textarea></label>
   <button data-testid="ai-{{ id }}-run">{{ title }}</button>
 </form>
-{% if tool == id %}<p><strong data-testid="ai-source">{{ source }}</strong></p>
-<pre data-testid="ai-result" style="white-space:pre-wrap;background:#fff;padding:1rem">{{ result }}</pre>{% endif %}
 {% endfor %}
-<h2>My workflow</h2>
-<ol><li>Give AI the requirement.</li><li>Review the test cases and remove wrong ones.</li><li>Run the Playwright script and fix the selectors.</li><li>Use AI to investigate failures, then confirm the cause myself.</li></ol>
+</div>
+{% if result %}<article class="card answer"><span class="pill" data-testid="ai-source">{{ source }}</span><div data-testid="ai-result">{{ result|safe }}</div></article>{% endif %}
+<script>
+let busy = false;
+document.querySelectorAll('form.ai').forEach(f => f.addEventListener('submit', e => {
+  if (busy) return e.preventDefault();
+  busy = true;
+  document.querySelectorAll('form.ai button').forEach(b => b.disabled = true);
+  f.querySelector('button').textContent = 'Working…';
+}));
+addEventListener('pageshow', e => e.persisted && location.replace('/ai'));
+document.querySelectorAll('.copy').forEach(b => b.onclick = async () => {
+  await navigator.clipboard.writeText(b.nextElementSibling.textContent);
+  b.textContent = 'Copied';
+});
+</script>
 {% endblock %}
