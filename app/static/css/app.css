@@ -59,3 +59,7 @@ footer{background:var(--card);border-top:1px solid var(--line);padding:3rem 1.25
 footer h4{margin:0 0 .6rem}footer .cols a{display:block;padding:.2rem 0;color:var(--muted);text-decoration:none}footer a:hover{text-decoration:underline}
 .bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem;margin-top:2rem;padding-top:1.25rem;border-top:1px solid var(--line);color:var(--muted);font-size:.88rem}
 @media(max-width:46rem){.cols{grid-template-columns:1fr 1fr}}
+.bottom{align-items:center}.bottom .row{gap:1rem}
+.answer pre:not(.mermaid){overflow:auto;max-height:28rem;background:var(--code);color:#dfe3ee;padding:1rem;border-radius:12px}
+.answer pre code{background:none;padding:0}
+.card>.code,main>.code pre{margin:0}

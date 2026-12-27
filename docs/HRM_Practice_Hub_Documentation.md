@@ -1,6 +1,6 @@
 # HRM Practice Hub: complete project documentation
 
-Version 5, 27 December 2026. This one file describes the idea, design, behaviour, history and full source of the project.
+Version 6, 27 December 2026. This one file describes the idea, design, behaviour, history and full source of the project.
 
 ## 0. Instructions for any AI model reading this
 
@@ -116,7 +116,7 @@ Direction: calm, product-grade interface. Soft indigo glow at the top, white car
 - **Responsive:** below 46rem the hub menu stacks above content, header stops being sticky, footer becomes two columns.
 
 ### Header
-Gradient "HRM Hub" wordmark on the left, then Home, UI Automation, API Testing, AI Automation, Coming Soon. The current page is a soft violet pill.
+Gradient "HRM Hub" wordmark on the left, then Home, UI Automation, API Testing, AI Automation, Documentation, Coming Soon. The current page is a soft violet pill.
 
 ### Footer
 Five columns: brand and one-line purpose (double width), Practice, API, Learn, Account. A bottom bar holds "© 2026 HRM Practice Hub. Sample data only." and "Back to top".
@@ -162,6 +162,8 @@ API:   centred hero + download -> two info cards -> endpoint table
 | `/docs`, `/redoc` | no | Generated API documentation |
 
 Version 5: the HRM App header link is removed. Employees and Leave have a "Load sample" button (6 employees, 5 leave requests, duplicates skipped). The add form has an optional custom department. The footer credits the owner and Claude, with GitHub and build-chat links read from `app/site.json` (keys name, github, chat).
+
+Version 6: owner is Shashi Srivastava (https://github.com/Shashi-Srivastav). The footer has one bottom bar. `/documentation` shows this file on the site, README.md is this file, and the API Testing page has step-by-step Postman help.
 
 ## 6. Data
 
@@ -255,18 +257,18 @@ Open http://127.0.0.1:8000. Do not move a `.venv`; delete and recreate it.
 
 ```mermaid
 pie showData
-  "Python" : 636
-  "HTML" : 187
-  "CSS" : 62
+  "Python" : 641
+  "HTML" : 250
+  "JSON" : 377
+  "CSS" : 66
   "JavaScript" : 44
-  "JSON" : 372
 ```
 
 ### Test ID patterns in the templates
 
 Values with `{{ }}` are filled in per row or item.
 
-`accordion`, `action-result`, `add-item`, `ai-left`, `ai-result`, `ai-source`, `ai-title`, `ai-{{ id }}-input`, `ai-{{ id }}-run`, `api-title`, `autosuggest`, `btn-target`, `btn-{{ id }}`, `check-{{ c|lower }}`, `credits`, `date`, `delayed`, `delete-{{ e.id }}`, `disabled`, `download`, `download-collection`, `drag`, `drop`, `dropdown`, `edit-{{ e.id }}`, `emp-custom-department`, `emp-department`, `emp-save`, `emp-{{ f }}`, `employee-row`, `employee-table`, `form-reset`, `form-result`, `form-submit`, `home-login`, `hover`, `iframe`, `item-list`, `leave-employee`, `leave-end`, `leave-reason`, `leave-row`, `leave-start`, `leave-submit`, `leave-table`, `load`, `load-result`, `load-sample-employees`, `load-sample-leave`, `login-error`, `login-password`, `login-submit`, `login-username`, `logout`, `menu-{{ key }}`, `message`, `modal`, `modal-close`, `modal-open`, `multiselect`, `nav-{{ id }}`, `new-tab`, `number`, `page-title`, `password`, `radio-{{ loop.index }}`, `readonly`, `remove-item`, `scroll-box`, `search-button`, `search-input`, `search-reset`, `shadow-host`, `shadow-input`, `slider`, `sort-name`, `status-{{ l.id }}`, `tab-1`, `tab-2`, `tab-panel`, `text`, `textarea`, `tooltip`, `upload`, `{{ s }}-{{ l.id }}`
+`accordion`, `action-result`, `add-item`, `ai-left`, `ai-result`, `ai-source`, `ai-title`, `ai-{{ id }}-input`, `ai-{{ id }}-run`, `api-title`, `autosuggest`, `btn-target`, `btn-{{ id }}`, `check-{{ c|lower }}`, `credits`, `date`, `delayed`, `delete-{{ e.id }}`, `disabled`, `docs-title`, `download`, `download-collection`, `download-docs`, `drag`, `drop`, `dropdown`, `edit-{{ e.id }}`, `emp-custom-department`, `emp-department`, `emp-save`, `emp-{{ f }}`, `employee-row`, `employee-table`, `form-reset`, `form-result`, `form-submit`, `home-login`, `hover`, `iframe`, `item-list`, `leave-employee`, `leave-end`, `leave-reason`, `leave-row`, `leave-start`, `leave-submit`, `leave-table`, `load`, `load-result`, `load-sample-employees`, `load-sample-leave`, `login-error`, `login-password`, `login-submit`, `login-username`, `logout`, `menu-{{ key }}`, `message`, `modal`, `modal-close`, `modal-open`, `multiselect`, `nav-{{ id }}`, `new-tab`, `number`, `owner-github`, `page-title`, `password`, `radio-{{ loop.index }}`, `readonly`, `remove-item`, `scroll-box`, `search-button`, `search-input`, `search-reset`, `shadow-host`, `shadow-input`, `slider`, `sort-name`, `status-{{ l.id }}`, `tab-1`, `tab-2`, `tab-panel`, `text`, `textarea`, `tooltip`, `upload`, `{{ s }}-{{ l.id }}`
 
 ## 12. Source code
 
@@ -610,6 +612,11 @@ def set_leave(request: Request, leave_id: int, status: str, db: Session = Depend
         item.status = status
         db.commit()
     return go("/automation/leave?msg=Leave updated")
+
+
+@router.get("/documentation")
+def documentation(request: Request):
+    return page(request, "documentation.html")
 
 
 @router.get("/future")
@@ -987,13 +994,13 @@ router.include_router(api)
   <title>HRM Practice Hub</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
-  <link rel="stylesheet" href="/static/css/app.css?v=5">
+  <link rel="stylesheet" href="/static/css/app.css?v=6">
 </head>
 <body>
   <nav>
     <b class="brand">HRM Hub</b>
     {% set path = request.url.path %}
-    {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/future','future','Coming Soon','/future')] %}
+    {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/documentation','docs','Documentation','/documentation'), ('/future','future','Coming Soon','/future')] %}
     <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
   </nav>
   <main>{% block content %}{% endblock %}</main>
@@ -1007,9 +1014,11 @@ router.include_router(api)
       <div><h4>{{ title }}</h4>{% for label, url in links %}<a href="{{ url }}">{{ label }}</a>{% endfor %}</div>{% endfor %}
     </div>
     {% set s = site() %}
-    <div class="bottom" data-testid="credits"><span>Built by {% if s.github %}<a href="{{ s.github }}" target="_blank" rel="noopener">{{ s.name or 'the project owner' }} on GitHub</a>{% else %}{{ s.name or 'the project owner' }}{% endif %}, using Claude by Anthropic. No hand-written code.
-    {% if s.chat %}<a href="{{ s.chat }}" target="_blank" rel="noopener">See the build chat</a>{% endif %}</span></div>
-    <div class="bottom"><span>© 2026 HRM Practice Hub. Sample data only.</span><a href="#">Back to top</a></div>
+    <div class="bottom" data-testid="credits">
+      <span>© 2026 HRM Practice Hub. Sample data only.</span>
+      <span>Built by <strong>{{ s.name or 'the project owner' }}</strong> with Claude. No hand-written code.</span>
+      <span class="row">{% if s.github %}<a href="{{ s.github }}" target="_blank" rel="noopener" data-testid="owner-github">GitHub profile</a>{% endif %}{% if s.chat %}<a href="{{ s.chat }}" target="_blank" rel="noopener">Build chat</a>{% endif %}<a href="#">Back to top</a></span>
+    </div>
   </footer>
 </body>
 </html>
@@ -1196,7 +1205,83 @@ document.querySelectorAll('.copy').forEach(b => b.onclick = async () => {
 <div class="scroll"><table><tr><th>Method</th><th>Path (after /api/lab)</th><th>Success</th><th>Practise</th></tr>
 {% for m, p, s, n in [('GET','/employees','200','search, department, sort, order, page, limit'),('GET','/employees/{id}','200','path parameter, 404'),('POST','/employees','201','body, Location header, 409, 422'),('PUT','/employees/{id}','200','full replace'),('PATCH','/employees/{id}','200','partial update, 400'),('DELETE','/employees/{id}','204','empty response'),('POST','/reset','200','restore sample data')] %}
 <tr><td><span class="pill">{{ m }}</span></td><td><code>{{ p }}</code></td><td>{{ s }}</td><td>{{ n }}</td></tr>{% endfor %}</table></div>
+
+<div class="card"><h2>Which API key do I use?</h2>
+<p>Use <code>{{ key }}</code>. It belongs to this practice app. You do <strong>not</strong> need a Postman API key.</p></div>
+
+<h2>Send your first POST request</h2>
+<ol>
+<li>In Postman, create a request and choose <strong>POST</strong>.</li>
+<li>URL: <code>{{ request.base_url }}api/lab/employees</code></li>
+<li>Headers tab: key <code>X-API-Key</code>, value <code>{{ key }}</code>.</li>
+<li>Body tab: choose <strong>raw</strong> and <strong>JSON</strong>, then paste the body below.</li>
+<li>Click <strong>Send</strong>. Expect <strong>201 Created</strong>. Sending it again gives <strong>409</strong> because the email exists.</li>
+</ol>
+<div class="code"><pre>{
+  "first_name": "Ravi",
+  "last_name": "Mehta",
+  "email": "ravi@lab.test",
+  "department": "QA",
+  "salary": 55000
+}</pre></div>
+
+<h2>Add assertions</h2>
+<p>Paste into Scripts, then Post-response.</p>
+<div class="code"><pre>pm.test("Status is 201", () => pm.response.to.have.status(201));
+pm.test("Has an id", () => pm.expect(pm.response.json().id).to.be.a("number"));
+pm.test("Department is QA", () => pm.expect(pm.response.json().department).to.eql("QA"));
+pm.collectionVariables.set("id", pm.response.json().id);</pre></div>
+
+<h2>Then read, change and delete</h2>
+<div class="scroll"><table><tr><th>Do this</th><th>Request (after /api/lab)</th><th>Expect</th></tr>
+{% for a, r, x in [('Read one','GET /employees/{id}','200'),('Search','GET /employees?search=ra','200'),('Filter and sort','GET /employees?department=QA&sort=salary&order=desc','200'),('Paginate','GET /employees?page=2&limit=3','200'),('Replace, all fields','PUT /employees/{id}','200'),('Change one field: {"salary": 60000}','PATCH /employees/{id}','200'),('Delete','DELETE /employees/{id}','204'),('Read it again','GET /employees/{id}','404'),('Restore sample data','POST /reset','200')] %}<tr><td>{{ a }}</td><td><code>{{ r }}</code></td><td>{{ x }}</td></tr>{% endfor %}</table></div>
+<p>PUT, PATCH, DELETE and reset need the same X-API-Key header. GET does not.</p>
+
+<h2>Field rules</h2>
+<p>Names: 1 to 50 characters. Email: valid and unique. Department: QA, IT, HR, Sales or Finance. Salary: whole number from 0 to 10000000. Extra fields are refused.</p>
+
+<h2>If something fails</h2>
+<div class="scroll"><table><tr><th>You see</th><th>Cause and fix</th></tr>
+{% for a, b in [('Could not send request','The server is not running. Start it first.'),('401','The key or token is missing or wrong.'),('404','No employee has that id, or the URL is wrong.'),('409','That email is already used. Change it.'),('422','A field is missing or breaks a rule. Read the response body.'),('400','PATCH was sent with an empty object.')] %}<tr><td>{{ a }}</td><td>{{ b }}</td></tr>{% endfor %}</table></div>
 {% endblock %}
+~~~~
+
+### FILE: app/templates/documentation.html
+
+~~~~
+{% extends "base.html" %}{% block content %}
+<div class="hero"><h1 data-testid="docs-title">Project documentation</h1>
+<p>Give this file to any AI assistant to explain the whole project.</p>
+<a class="button" href="/static/docs/HRM_Practice_Hub_Documentation.md" download data-testid="download-docs">Download documentation</a></div>
+<article class="card answer" id="doc" style="max-width:none;overflow-wrap:anywhere">Loading…</article>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+(async () => {
+  const box = document.getElementById('doc');
+  try {
+    const text = await (await fetch('/static/docs/HRM_Practice_Hub_Documentation.md')).text();
+    box.innerHTML = DOMPurify.sanitize(marked.parse(text));
+    box.querySelectorAll('table').forEach(t => { const d = document.createElement('div'); d.className = 'scroll'; t.before(d); d.append(t); });
+    box.querySelectorAll('pre').forEach(p => p.parentElement.classList.add('plain'));
+    box.querySelectorAll('pre code.language-mermaid').forEach(c => { const p = c.parentElement; p.className = 'mermaid'; p.textContent = c.textContent; });
+    mermaid.initialize({ startOnLoad: false, theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default' });
+    await mermaid.run({ nodes: box.querySelectorAll('.mermaid') });
+  } catch (e) { if (box.textContent === 'Loading…') box.textContent = 'Could not display it here. Use the download button.'; }
+})();
+</script>
+{% endblock %}
+~~~~
+
+### FILE: app/site.json
+
+~~~~
+{
+  "name": "Shashi Srivastava",
+  "github": "https://github.com/Shashi-Srivastav",
+  "chat": ""
+}
 ~~~~
 
 ### FILE: app/static/css/app.css
@@ -1263,6 +1348,10 @@ footer{background:var(--card);border-top:1px solid var(--line);padding:3rem 1.25
 footer h4{margin:0 0 .6rem}footer .cols a{display:block;padding:.2rem 0;color:var(--muted);text-decoration:none}footer a:hover{text-decoration:underline}
 .bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem;margin-top:2rem;padding-top:1.25rem;border-top:1px solid var(--line);color:var(--muted);font-size:.88rem}
 @media(max-width:46rem){.cols{grid-template-columns:1fr 1fr}}
+.bottom{align-items:center}.bottom .row{gap:1rem}
+.answer pre:not(.mermaid){overflow:auto;max-height:28rem;background:var(--code);color:#dfe3ee;padding:1rem;border-radius:12px}
+.answer pre code{background:none;padding:0}
+.card>.code,main>.code pre{margin:0}
 ~~~~
 
 ### FILE: app/static/css/hub.css

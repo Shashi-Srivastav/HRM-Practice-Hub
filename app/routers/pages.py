@@ -185,6 +185,11 @@ def set_leave(request: Request, leave_id: int, status: str, db: Session = Depend
     return go("/automation/leave?msg=Leave updated")
 
 
+@router.get("/documentation")
+def documentation(request: Request):
+    return page(request, "documentation.html")
+
+
 @router.get("/future")
 def soon(request: Request):
     return page(request, "soon.html")

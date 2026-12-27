@@ -9,4 +9,42 @@
 <div class="scroll"><table><tr><th>Method</th><th>Path (after /api/lab)</th><th>Success</th><th>Practise</th></tr>
 {% for m, p, s, n in [('GET','/employees','200','search, department, sort, order, page, limit'),('GET','/employees/{id}','200','path parameter, 404'),('POST','/employees','201','body, Location header, 409, 422'),('PUT','/employees/{id}','200','full replace'),('PATCH','/employees/{id}','200','partial update, 400'),('DELETE','/employees/{id}','204','empty response'),('POST','/reset','200','restore sample data')] %}
 <tr><td><span class="pill">{{ m }}</span></td><td><code>{{ p }}</code></td><td>{{ s }}</td><td>{{ n }}</td></tr>{% endfor %}</table></div>
+
+<div class="card"><h2>Which API key do I use?</h2>
+<p>Use <code>{{ key }}</code>. It belongs to this practice app. You do <strong>not</strong> need a Postman API key.</p></div>
+
+<h2>Send your first POST request</h2>
+<ol>
+<li>In Postman, create a request and choose <strong>POST</strong>.</li>
+<li>URL: <code>{{ request.base_url }}api/lab/employees</code></li>
+<li>Headers tab: key <code>X-API-Key</code>, value <code>{{ key }}</code>.</li>
+<li>Body tab: choose <strong>raw</strong> and <strong>JSON</strong>, then paste the body below.</li>
+<li>Click <strong>Send</strong>. Expect <strong>201 Created</strong>. Sending it again gives <strong>409</strong> because the email exists.</li>
+</ol>
+<div class="code"><pre>{
+  "first_name": "Ravi",
+  "last_name": "Mehta",
+  "email": "ravi@lab.test",
+  "department": "QA",
+  "salary": 55000
+}</pre></div>
+
+<h2>Add assertions</h2>
+<p>Paste into Scripts, then Post-response.</p>
+<div class="code"><pre>pm.test("Status is 201", () => pm.response.to.have.status(201));
+pm.test("Has an id", () => pm.expect(pm.response.json().id).to.be.a("number"));
+pm.test("Department is QA", () => pm.expect(pm.response.json().department).to.eql("QA"));
+pm.collectionVariables.set("id", pm.response.json().id);</pre></div>
+
+<h2>Then read, change and delete</h2>
+<div class="scroll"><table><tr><th>Do this</th><th>Request (after /api/lab)</th><th>Expect</th></tr>
+{% for a, r, x in [('Read one','GET /employees/{id}','200'),('Search','GET /employees?search=ra','200'),('Filter and sort','GET /employees?department=QA&sort=salary&order=desc','200'),('Paginate','GET /employees?page=2&limit=3','200'),('Replace, all fields','PUT /employees/{id}','200'),('Change one field: {"salary": 60000}','PATCH /employees/{id}','200'),('Delete','DELETE /employees/{id}','204'),('Read it again','GET /employees/{id}','404'),('Restore sample data','POST /reset','200')] %}<tr><td>{{ a }}</td><td><code>{{ r }}</code></td><td>{{ x }}</td></tr>{% endfor %}</table></div>
+<p>PUT, PATCH, DELETE and reset need the same X-API-Key header. GET does not.</p>
+
+<h2>Field rules</h2>
+<p>Names: 1 to 50 characters. Email: valid and unique. Department: QA, IT, HR, Sales or Finance. Salary: whole number from 0 to 10000000. Extra fields are refused.</p>
+
+<h2>If something fails</h2>
+<div class="scroll"><table><tr><th>You see</th><th>Cause and fix</th></tr>
+{% for a, b in [('Could not send request','The server is not running. Start it first.'),('401','The key or token is missing or wrong.'),('404','No employee has that id, or the URL is wrong.'),('409','That email is already used. Change it.'),('422','A field is missing or breaks a rule. Read the response body.'),('400','PATCH was sent with an empty object.')] %}<tr><td>{{ a }}</td><td>{{ b }}</td></tr>{% endfor %}</table></div>
 {% endblock %}

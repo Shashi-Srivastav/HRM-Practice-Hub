@@ -5,13 +5,13 @@
   <title>HRM Practice Hub</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
-  <link rel="stylesheet" href="/static/css/app.css?v=5">
+  <link rel="stylesheet" href="/static/css/app.css?v=6">
 </head>
 <body>
   <nav>
     <b class="brand">HRM Hub</b>
     {% set path = request.url.path %}
-    {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/future','future','Coming Soon','/future')] %}
+    {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/documentation','docs','Documentation','/documentation'), ('/future','future','Coming Soon','/future')] %}
     <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
   </nav>
   <main>{% block content %}{% endblock %}</main>
@@ -25,9 +25,11 @@
       <div><h4>{{ title }}</h4>{% for label, url in links %}<a href="{{ url }}">{{ label }}</a>{% endfor %}</div>{% endfor %}
     </div>
     {% set s = site() %}
-    <div class="bottom" data-testid="credits"><span>Built by {% if s.github %}<a href="{{ s.github }}" target="_blank" rel="noopener">{{ s.name or 'the project owner' }} on GitHub</a>{% else %}{{ s.name or 'the project owner' }}{% endif %}, using Claude by Anthropic. No hand-written code.
-    {% if s.chat %}<a href="{{ s.chat }}" target="_blank" rel="noopener">See the build chat</a>{% endif %}</span></div>
-    <div class="bottom"><span>© 2026 HRM Practice Hub. Sample data only.</span><a href="#">Back to top</a></div>
+    <div class="bottom" data-testid="credits">
+      <span>© 2026 HRM Practice Hub. Sample data only.</span>
+      <span>Built by <strong>{{ s.name or 'the project owner' }}</strong> with Claude. No hand-written code.</span>
+      <span class="row">{% if s.github %}<a href="{{ s.github }}" target="_blank" rel="noopener" data-testid="owner-github">GitHub profile</a>{% endif %}{% if s.chat %}<a href="{{ s.chat }}" target="_blank" rel="noopener">Build chat</a>{% endif %}<a href="#">Back to top</a></span>
+    </div>
   </footer>
 </body>
 </html>

@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block content %}
+<div class="hero"><h1 data-testid="docs-title">Project documentation</h1>
+<p>Give this file to any AI assistant to explain the whole project.</p>
+<a class="button" href="/static/docs/HRM_Practice_Hub_Documentation.md" download data-testid="download-docs">Download documentation</a></div>
+<article class="card answer" id="doc" style="max-width:none;overflow-wrap:anywhere">Loading…</article>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+(async () => {
+  const box = document.getElementById('doc');
+  try {
+    const text = await (await fetch('/static/docs/HRM_Practice_Hub_Documentation.md')).text();
+    box.innerHTML = DOMPurify.sanitize(marked.parse(text));
+    box.querySelectorAll('table').forEach(t => { const d = document.createElement('div'); d.className = 'scroll'; t.before(d); d.append(t); });
+    box.querySelectorAll('pre').forEach(p => p.parentElement.classList.add('plain'));
+    box.querySelectorAll('pre code.language-mermaid').forEach(c => { const p = c.parentElement; p.className = 'mermaid'; p.textContent = c.textContent; });
+    mermaid.initialize({ startOnLoad: false, theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default' });
+    await mermaid.run({ nodes: box.querySelectorAll('.mermaid') });
+  } catch (e) { if (box.textContent === 'Loading…') box.textContent = 'Could not display it here. Use the download button.'; }
+})();
+</script>
+{% endblock %}
