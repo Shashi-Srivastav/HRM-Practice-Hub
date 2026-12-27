@@ -42,3 +42,10 @@ on('add', 'click', () => $('list').insertAdjacentHTML('beforeend', `<li>Item ${$
 on('remove', 'click', () => $('list').lastElementChild?.remove());
 on('load', 'click', () => { $('loaded').textContent = 'Loading...'; setTimeout(() => $('loaded').textContent = 'Data loaded', 3000); });
 if ($('shadow')) $('shadow').attachShadow({ mode: 'open' }).innerHTML = '<input data-testid="shadow-input" placeholder="Inside shadow DOM">';
+
+// Deliberate defects for the Bugs section. Do not fix.
+on('b-count', 'click', () => $('b-num').textContent = +$('b-num').textContent + 2);
+on('b-send', 'click', () => $('b-msg').textContent = $('b-mail').value ? 'Subscribed' : 'Enter an email');
+on('b-all', 'change', e => [...document.querySelectorAll('.b-item')].slice(0, -1).forEach(b => b.checked = e.target.checked));
+on('b-sort', 'click', () => [...$('b-list').children].sort((a, b) => a.textContent.localeCompare(b.textContent)).forEach(li => $('b-list').append(li)));
+on('b-save', 'click', () => $('b-saved').textContent = 'Error: not saved');

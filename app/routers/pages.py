@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import date
 from pathlib import Path
 from fastapi import APIRouter, Depends, Form, Request
@@ -29,7 +30,8 @@ SAMPLE_PEOPLE = [("Aarav", "Sharma", "QA", "Test Engineer"), ("Meera", "Kapoor",
                  ("Rohan", "Das", "Finance", "Accountant"), ("Nisha", "Paul", "QA", "SDET")]
 
 SECTIONS = {"employees": "Employees", "leave": "Leave", "forms": "Form controls",
-            "actions": "Clicks and alerts", "widgets": "Advanced widgets"}
+            "actions": "Clicks and alerts", "widgets": "Advanced widgets",
+            "bugs": "Bugs and defects"}
 
 
 def page(request, name, status=200, **data):
@@ -47,14 +49,23 @@ def home(request: Request):
 
 @router.get("/login")
 def login_form(request: Request):
+    if "user" in request.session:
+        return go("/automation/employees")
     return page(request, "login.html")
+
+
+FAILS: list[float] = []  # recent wrong passwords
 
 
 @router.post("/login")
 def login(request: Request, username: str = Form(""), password: str = Form(""),
           db: Session = Depends(get_db)):
+    FAILS[:] = [t for t in FAILS if time.time() - t < 60]
+    if len(FAILS) >= 10:
+        return page(request, "login.html", 429, error="Too many attempts. Wait one minute.")
     user = db.query(User).filter_by(username=username).first()
     if not user or not check_password(password, user.password_hash):
+        FAILS.append(time.time())
         return page(request, "login.html", 401, error="Wrong username or password.")
     request.session["user"] = user.username
     return go("/automation/employees")

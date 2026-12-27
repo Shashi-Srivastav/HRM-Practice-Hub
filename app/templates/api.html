@@ -95,6 +95,12 @@ def create(body: EmployeeIn, ...):</pre></div>
 {% endfor %}
 <p>The HRM app’s own user (<code>admin</code>) has separate login routes: <code>POST /api/auth/login</code> and <code>/api/auth/logout</code>.</p>
 
+<h2 id="bugs">Bug hunting endpoints</h2>
+<p>These are broken on purpose. Assert the correct behaviour and watch the test fail. Base: <code>/api/lab/buggy</code>. No key needed; nothing is saved or deleted.</p>
+<div class="scroll"><table><tr><th>Request</th><th>Correct behaviour</th></tr>
+{% for r, x in [('GET /employees?department=QA','Only QA, and total matches the rows'),('GET /employees?order=desc','Highest salary first'),('GET /employees/1','salary is a number'),('GET /employees/9999','404'),('POST /employees with {"salary": -5}','422; a valid create returns 201'),('DELETE /employees/1','204, then GET gives 404')] %}<tr><td><code>{{ r }}</code></td><td>{{ x }}</td></tr>{% endfor %}</table></div>
+<div class="code"><pre>pm.test("salary is a number", () => pm.expect(pm.response.json().salary).to.be.a("number"));</pre></div>
+
 <h2>Field rules</h2>
 <p>Names: 1 to 50 characters. Email: valid and unique. Department: QA, IT, HR, Sales or Finance. Salary: whole number from 0 to 10000000. Extra fields are refused.</p>
 

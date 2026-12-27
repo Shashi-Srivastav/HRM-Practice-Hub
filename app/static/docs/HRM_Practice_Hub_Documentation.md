@@ -1,6 +1,6 @@
 # HRM Practice Hub: complete project documentation
 
-Version 9, 27 December 2026. This one file describes the idea, design, behaviour, history and full source of the project.
+Version 10, 27 December 2026. This one file describes the idea, design, behaviour, history and full source of the project.
 
 ## 0. Instructions for any AI model reading this
 
@@ -43,6 +43,8 @@ mindmap
 ```
 
 Version 9: favicon `app/static/favicon.svg`; longer API guide; lab tokens are signed and need no storage; Vercel support (entry `app/main.py`, databases in `/tmp` so data is temporary, AI switched off when `VERCEL` is set, `SECRET_KEY` set as a Vercel environment variable).
+
+Version 10: login lasts 30 days across restarts (key kept in `.secret_key`), header Log out link, 10 wrong passwords per minute limit, security headers. New hub section `/automation/bugs` with 8 deliberate UI defects, and deliberate API defects under `/api/lab/buggy`. Never fix these unless asked.
 
 ## 2. What the owner asked for, and what was done
 
@@ -260,18 +262,18 @@ Open http://127.0.0.1:8000. Do not move a `.venv`; delete and recreate it.
 
 ```mermaid
 pie showData
-  "Python" : 658
-  "HTML" : 318
+  "Python" : 719
+  "HTML" : 337
   "JSON" : 377
   "CSS" : 77
-  "JavaScript" : 171
+  "JavaScript" : 178
 ```
 
 ### Test ID patterns in the templates
 
 Values with `{{ }}` are filled in per row or item.
 
-`accordion`, `action-result`, `add-item`, `ai-left`, `ai-result`, `ai-source`, `ai-title`, `ai-{{ id }}-input`, `ai-{{ id }}-run`, `api-title`, `autosuggest`, `btn-target`, `btn-{{ id }}`, `check-{{ c|lower }}`, `credits`, `date`, `delayed`, `delete-{{ e.id }}`, `disabled`, `docs-title`, `download`, `download-collection`, `download-docs`, `drag`, `drop`, `dropdown`, `edit-{{ e.id }}`, `emp-custom-department`, `emp-department`, `emp-save`, `emp-{{ f }}`, `employee-row`, `employee-table`, `form-reset`, `form-result`, `form-submit`, `home-login`, `hover`, `iframe`, `item-list`, `leave-employee`, `leave-end`, `leave-reason`, `leave-row`, `leave-start`, `leave-submit`, `leave-table`, `load`, `load-result`, `load-sample-employees`, `load-sample-leave`, `login-error`, `login-password`, `login-submit`, `login-username`, `logout`, `menu-{{ key }}`, `message`, `modal`, `modal-close`, `modal-open`, `multiselect`, `nav-{{ id }}`, `new-tab`, `number`, `owner-github`, `page-title`, `password`, `radio-{{ loop.index }}`, `readonly`, `remove-item`, `scroll-box`, `search-button`, `search-input`, `search-reset`, `shadow-host`, `shadow-input`, `slider`, `sort-name`, `status-{{ l.id }}`, `tab-1`, `tab-2`, `tab-panel`, `text`, `textarea`, `theme-auto`, `theme-christmas`, `theme-off`, `theme-select`, `theme-summer`, `theme-winter`, `tooltip`, `upload`, `{{ s }}-{{ l.id }}`
+`accordion`, `action-result`, `add-item`, `ai-left`, `ai-result`, `ai-source`, `ai-title`, `ai-{{ id }}-input`, `ai-{{ id }}-run`, `api-title`, `autosuggest`, `btn-target`, `btn-{{ id }}`, `bug-all`, `bug-count`, `bug-count-btn`, `bug-email`, `bug-email-btn`, `bug-email-msg`, `bug-item-{{ i }}`, `bug-label`, `bug-list`, `bug-password`, `bug-save`, `bug-save-msg`, `bug-sort-btn`, `bug-total`, `check-{{ c|lower }}`, `credits`, `date`, `delayed`, `delete-{{ e.id }}`, `disabled`, `docs-title`, `download`, `download-collection`, `download-docs`, `drag`, `drop`, `dropdown`, `edit-{{ e.id }}`, `emp-custom-department`, `emp-department`, `emp-save`, `emp-{{ f }}`, `employee-row`, `employee-table`, `form-reset`, `form-result`, `form-submit`, `home-login`, `hover`, `iframe`, `item-list`, `leave-employee`, `leave-end`, `leave-reason`, `leave-row`, `leave-start`, `leave-submit`, `leave-table`, `load`, `load-result`, `load-sample-employees`, `load-sample-leave`, `login-error`, `login-password`, `login-submit`, `login-username`, `logout`, `menu-{{ key }}`, `message`, `modal`, `modal-close`, `modal-open`, `multiselect`, `nav-logout`, `nav-{{ id }}`, `new-tab`, `number`, `owner-github`, `page-title`, `password`, `radio-{{ loop.index }}`, `readonly`, `remove-item`, `scroll-box`, `search-button`, `search-input`, `search-reset`, `shadow-host`, `shadow-input`, `slider`, `sort-name`, `status-{{ l.id }}`, `tab-1`, `tab-2`, `tab-panel`, `text`, `textarea`, `theme-auto`, `theme-christmas`, `theme-off`, `theme-select`, `theme-summer`, `theme-winter`, `tooltip`, `upload`, `{{ s }}-{{ l.id }}`
 
 ## 12. Source code
 
@@ -294,6 +296,7 @@ python-dotenv
 __pycache__/
 *.db
 .env
+.secret_key
 ~~~~
 
 ### FILE: .vercelignore
@@ -303,6 +306,7 @@ __pycache__/
 .env
 *.db
 __pycache__/
+.secret_key
 ~~~~
 
 ### FILE: app/static/favicon.svg
@@ -323,14 +327,41 @@ SECRET_KEY=change-me
 import os
 import secrets
 from fastapi import FastAPI
+from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 from .routers import ai, auth, lab, pages
 from .seed import seed
 
 seed()
+
+
+def session_secret() -> str:
+    """Same key after every restart or reload, so logins survive."""
+    if os.getenv("SECRET_KEY"):
+        return os.environ["SECRET_KEY"]
+    file = Path(".secret_key")
+    try:
+        if not file.exists():
+            file.write_text(secrets.token_hex(32))
+        return file.read_text().strip()
+    except OSError:
+        return secrets.token_hex(32)
+
+
 app = FastAPI(title="HRM Practice Hub")
-app.add_middleware(SessionMiddleware, secret_key=os.getenv("SECRET_KEY") or secrets.token_hex(32), same_site="strict")
+app.add_middleware(SessionMiddleware, secret_key=session_secret(), same_site="lax", max_age=30 * 24 * 3600,
+                   https_only=bool(os.getenv("VERCEL")))
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    return response
+
+
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 app.include_router(lab.router)
 app.include_router(auth.router)
@@ -451,6 +482,7 @@ def seed():
 
 ~~~~
 import json
+import time
 from datetime import date
 from pathlib import Path
 from fastapi import APIRouter, Depends, Form, Request
@@ -481,7 +513,8 @@ SAMPLE_PEOPLE = [("Aarav", "Sharma", "QA", "Test Engineer"), ("Meera", "Kapoor",
                  ("Rohan", "Das", "Finance", "Accountant"), ("Nisha", "Paul", "QA", "SDET")]
 
 SECTIONS = {"employees": "Employees", "leave": "Leave", "forms": "Form controls",
-            "actions": "Clicks and alerts", "widgets": "Advanced widgets"}
+            "actions": "Clicks and alerts", "widgets": "Advanced widgets",
+            "bugs": "Bugs and defects"}
 
 
 def page(request, name, status=200, **data):
@@ -499,14 +532,23 @@ def home(request: Request):
 
 @router.get("/login")
 def login_form(request: Request):
+    if "user" in request.session:
+        return go("/automation/employees")
     return page(request, "login.html")
+
+
+FAILS: list[float] = []  # recent wrong passwords
 
 
 @router.post("/login")
 def login(request: Request, username: str = Form(""), password: str = Form(""),
           db: Session = Depends(get_db)):
+    FAILS[:] = [t for t in FAILS if time.time() - t < 60]
+    if len(FAILS) >= 10:
+        return page(request, "login.html", 429, error="Too many attempts. Wait one minute.")
     user = db.query(User).filter_by(username=username).first()
     if not user or not check_password(password, user.password_hash):
+        FAILS.append(time.time())
         return page(request, "login.html", 401, error="Wrong username or password.")
     request.session["user"] = user.username
     return go("/automation/employees")
@@ -1017,6 +1059,29 @@ def reset():
     return {"message": "Data reset", "count": len(SEED)}
 
 
+# ---- Deliberate API defects. Do not fix: tests are meant to fail here. ----
+@api.get("/buggy/employees")
+def bug_list(department: str = "", order: str = "asc", db: Session = Depends(db_session)):
+    rows = [out(e) for e in db.scalars(select(Staff).order_by(Staff.salary))]  # ignores order
+    return {"total": len(rows) + 1, "data": rows}  # wrong total, ignores department
+
+
+@api.get("/buggy/employees/{emp_id}")
+def bug_get(emp_id: int, db: Session = Depends(db_session)):
+    item = db.get(Staff, emp_id)
+    return {**out(item), "salary": str(item.salary)} if item else None  # string salary, 200 for missing
+
+
+@api.post("/buggy/employees", status_code=200)  # should be 201
+def bug_create(body: dict):
+    return {"id": 999, **body}  # no validation
+
+
+@api.delete("/buggy/employees/{emp_id}", status_code=200)  # should be 204 and delete
+def bug_delete(emp_id: int):
+    return {"message": "Deleted"}
+
+
 router.include_router(api)
 ~~~~
 
@@ -1039,6 +1104,7 @@ router.include_router(api)
     {% set path = request.url.path %}
     {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/documentation','docs','Documentation','/documentation'), ('/future','future','Coming Soon','/future')] %}
     <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
+    {% if request.session.user %}<a href="/logout" data-testid="nav-logout">Log out</a>{% endif %}
     <details class="theme">
       <summary id="theme-toggle" data-testid="theme-select">Theme</summary>
       <div id="theme-menu">
@@ -1185,6 +1251,18 @@ router.include_router(api)
 <div class="tip" tabindex="0" data-testid="hover">Hover over me<span data-testid="tooltip">Tooltip text</span></div>
 <p><a href="/" target="_blank" data-testid="new-tab">Open new tab</a> · <a download="sample.txt" href="data:text/plain,Practice%20file" data-testid="download">Download file</a></p>
 
+{% elif section == "bugs" %}
+<p>Every card below has a deliberate defect. Write a test for the requirement; it should fail.</p>
+<div class="cards">
+<div class="card"><h2>BUG-01 Cart total</h2><p>Requirement: total equals 120 + 80.</p><p>Total: <strong data-testid="bug-total">210</strong></p></div>
+<div class="card"><h2>BUG-02 Counter</h2><p>Requirement: each click adds 1.</p><button id="b-count" data-testid="bug-count-btn">Add</button> <strong id="b-num" data-testid="bug-count">0</strong></div>
+<div class="card"><h2>BUG-03 Email check</h2><p>Requirement: reject an email without @.</p><input id="b-mail" data-testid="bug-email"><button id="b-send" data-testid="bug-email-btn">Subscribe</button><p id="b-msg" data-testid="bug-email-msg"></p></div>
+<div class="card"><h2>BUG-04 Select all</h2><p>Requirement: ticks every box.</p><label><input type="checkbox" id="b-all" data-testid="bug-all"> Select all</label>{% for i in [1,2,3] %}<label><input type="checkbox" class="b-item" data-testid="bug-item-{{ i }}"> Item {{ i }}</label>{% endfor %}</div>
+<div class="card"><h2>BUG-05 Spelling</h2><p>Requirement: button reads “Submit”.</p><button data-testid="bug-label">Sumbit</button></div>
+<div class="card"><h2>BUG-06 Password</h2><p>Requirement: characters are hidden.</p><input type="text" data-testid="bug-password" value="secret123"></div>
+<div class="card"><h2>BUG-07 Sorting</h2><p>Requirement: numbers sort low to high.</p><button id="b-sort" data-testid="bug-sort-btn">Sort</button><ul id="b-list" data-testid="bug-list"><li>100</li><li>9</li><li>25</li></ul></div>
+<div class="card"><h2>BUG-08 Save button</h2><p>Requirement: saving shows “Saved”.</p><button id="b-save" data-testid="bug-save">Save</button><p id="b-saved" data-testid="bug-save-msg"></p></div>
+</div>
 {% else %}
 <h2>Modal</h2><button id="open" data-testid="modal-open">Open modal</button>
 <dialog id="modal" data-testid="modal"><p>This is a modal.</p><button id="close" data-testid="modal-close">Close</button></dialog>
@@ -1198,7 +1276,7 @@ router.include_router(api)
 <h2>Scrolling</h2><div class="box long" data-testid="scroll-box">{% for i in range(1, 31) %}<p>Row {{ i }}</p>{% endfor %}</div>
 {% endif %}
 </section></div>
-<script src="/static/js/hub.js"></script>
+<script src="/static/js/hub.js?v=2"></script>
 {% endblock %}
 ~~~~
 
@@ -1340,6 +1418,12 @@ def create(body: EmployeeIn, ...):</pre></div>
 <div class="code"><pre>pm.test("{{ name }}", () => pm.response.to.have.status({{ expect[:3] }}));</pre></div></details>{% endfor %}
 {% endfor %}
 <p>The HRM app’s own user (<code>admin</code>) has separate login routes: <code>POST /api/auth/login</code> and <code>/api/auth/logout</code>.</p>
+
+<h2 id="bugs">Bug hunting endpoints</h2>
+<p>These are broken on purpose. Assert the correct behaviour and watch the test fail. Base: <code>/api/lab/buggy</code>. No key needed; nothing is saved or deleted.</p>
+<div class="scroll"><table><tr><th>Request</th><th>Correct behaviour</th></tr>
+{% for r, x in [('GET /employees?department=QA','Only QA, and total matches the rows'),('GET /employees?order=desc','Highest salary first'),('GET /employees/1','salary is a number'),('GET /employees/9999','404'),('POST /employees with {"salary": -5}','422; a valid create returns 201'),('DELETE /employees/1','204, then GET gives 404')] %}<tr><td><code>{{ r }}</code></td><td>{{ x }}</td></tr>{% endfor %}</table></div>
+<div class="code"><pre>pm.test("salary is a number", () => pm.expect(pm.response.json().salary).to.be.a("number"));</pre></div>
 
 <h2>Field rules</h2>
 <p>Names: 1 to 50 characters. Email: valid and unique. Department: QA, IT, HR, Sales or Finance. Salary: whole number from 0 to 10000000. Extra fields are refused.</p>
@@ -1522,6 +1606,13 @@ on('add', 'click', () => $('list').insertAdjacentHTML('beforeend', `<li>Item ${$
 on('remove', 'click', () => $('list').lastElementChild?.remove());
 on('load', 'click', () => { $('loaded').textContent = 'Loading...'; setTimeout(() => $('loaded').textContent = 'Data loaded', 3000); });
 if ($('shadow')) $('shadow').attachShadow({ mode: 'open' }).innerHTML = '<input data-testid="shadow-input" placeholder="Inside shadow DOM">';
+
+// Deliberate defects for the Bugs section. Do not fix.
+on('b-count', 'click', () => $('b-num').textContent = +$('b-num').textContent + 2);
+on('b-send', 'click', () => $('b-msg').textContent = $('b-mail').value ? 'Subscribed' : 'Enter an email');
+on('b-all', 'change', e => [...document.querySelectorAll('.b-item')].slice(0, -1).forEach(b => b.checked = e.target.checked));
+on('b-sort', 'click', () => [...$('b-list').children].sort((a, b) => a.textContent.localeCompare(b.textContent)).forEach(li => $('b-list').append(li)));
+on('b-save', 'click', () => $('b-saved').textContent = 'Error: not saved');
 ~~~~
 
 ### FILE: app/static/js/themes.js

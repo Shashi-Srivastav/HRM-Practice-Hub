@@ -14,6 +14,7 @@
     {% set path = request.url.path %}
     {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/documentation','docs','Documentation','/documentation'), ('/future','future','Coming Soon','/future')] %}
     <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
+    {% if request.session.user %}<a href="/logout" data-testid="nav-logout">Log out</a>{% endif %}
     <details class="theme">
       <summary id="theme-toggle" data-testid="theme-select">Theme</summary>
       <div id="theme-menu">

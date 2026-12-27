@@ -68,6 +68,18 @@
 <div class="tip" tabindex="0" data-testid="hover">Hover over me<span data-testid="tooltip">Tooltip text</span></div>
 <p><a href="/" target="_blank" data-testid="new-tab">Open new tab</a> · <a download="sample.txt" href="data:text/plain,Practice%20file" data-testid="download">Download file</a></p>
 
+{% elif section == "bugs" %}
+<p>Every card below has a deliberate defect. Write a test for the requirement; it should fail.</p>
+<div class="cards">
+<div class="card"><h2>BUG-01 Cart total</h2><p>Requirement: total equals 120 + 80.</p><p>Total: <strong data-testid="bug-total">210</strong></p></div>
+<div class="card"><h2>BUG-02 Counter</h2><p>Requirement: each click adds 1.</p><button id="b-count" data-testid="bug-count-btn">Add</button> <strong id="b-num" data-testid="bug-count">0</strong></div>
+<div class="card"><h2>BUG-03 Email check</h2><p>Requirement: reject an email without @.</p><input id="b-mail" data-testid="bug-email"><button id="b-send" data-testid="bug-email-btn">Subscribe</button><p id="b-msg" data-testid="bug-email-msg"></p></div>
+<div class="card"><h2>BUG-04 Select all</h2><p>Requirement: ticks every box.</p><label><input type="checkbox" id="b-all" data-testid="bug-all"> Select all</label>{% for i in [1,2,3] %}<label><input type="checkbox" class="b-item" data-testid="bug-item-{{ i }}"> Item {{ i }}</label>{% endfor %}</div>
+<div class="card"><h2>BUG-05 Spelling</h2><p>Requirement: button reads “Submit”.</p><button data-testid="bug-label">Sumbit</button></div>
+<div class="card"><h2>BUG-06 Password</h2><p>Requirement: characters are hidden.</p><input type="text" data-testid="bug-password" value="secret123"></div>
+<div class="card"><h2>BUG-07 Sorting</h2><p>Requirement: numbers sort low to high.</p><button id="b-sort" data-testid="bug-sort-btn">Sort</button><ul id="b-list" data-testid="bug-list"><li>100</li><li>9</li><li>25</li></ul></div>
+<div class="card"><h2>BUG-08 Save button</h2><p>Requirement: saving shows “Saved”.</p><button id="b-save" data-testid="bug-save">Save</button><p id="b-saved" data-testid="bug-save-msg"></p></div>
+</div>
 {% else %}
 <h2>Modal</h2><button id="open" data-testid="modal-open">Open modal</button>
 <dialog id="modal" data-testid="modal"><p>This is a modal.</p><button id="close" data-testid="modal-close">Close</button></dialog>
@@ -81,5 +93,5 @@
 <h2>Scrolling</h2><div class="box long" data-testid="scroll-box">{% for i in range(1, 31) %}<p>Row {{ i }}</p>{% endfor %}</div>
 {% endif %}
 </section></div>
-<script src="/static/js/hub.js"></script>
+<script src="/static/js/hub.js?v=2"></script>
 {% endblock %}

@@ -182,4 +182,27 @@ def reset():
     return {"message": "Data reset", "count": len(SEED)}
 
 
+# ---- Deliberate API defects. Do not fix: tests are meant to fail here. ----
+@api.get("/buggy/employees")
+def bug_list(department: str = "", order: str = "asc", db: Session = Depends(db_session)):
+    rows = [out(e) for e in db.scalars(select(Staff).order_by(Staff.salary))]  # ignores order
+    return {"total": len(rows) + 1, "data": rows}  # wrong total, ignores department
+
+
+@api.get("/buggy/employees/{emp_id}")
+def bug_get(emp_id: int, db: Session = Depends(db_session)):
+    item = db.get(Staff, emp_id)
+    return {**out(item), "salary": str(item.salary)} if item else None  # string salary, 200 for missing
+
+
+@api.post("/buggy/employees", status_code=200)  # should be 201
+def bug_create(body: dict):
+    return {"id": 999, **body}  # no validation
+
+
+@api.delete("/buggy/employees/{emp_id}", status_code=200)  # should be 204 and delete
+def bug_delete(emp_id: int):
+    return {"message": "Deleted"}
+
+
 router.include_router(api)
