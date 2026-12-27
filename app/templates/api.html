@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block content %}
+<div class="hero"><h1 data-testid="api-title">API testing lab</h1>
+<p>Full CRUD on a separate database, ready for Postman.</p>
+<a class="button" href="/static/postman/hrm-api-lab.json" download data-testid="download-collection">Download Postman collection</a></div>
+<div class="cards">
+<div class="card"><h2>Credentials</h2><p><code>POST /api/lab/token</code><br><code>{"username":"lab","password":"lab123"}</code></p><p>Then send <code>Authorization: Bearer &lt;token&gt;</code>, or <code>X-API-Key: {{ key }}</code>.</p></div>
+<div class="card"><h2>Run it in Postman</h2><p>Import the file, open the collection and click Run. Each request has assertions in its post-response script.</p><p><a href="/docs">Open Swagger docs</a></p></div>
+</div>
+<div class="scroll"><table><tr><th>Method</th><th>Path (after /api/lab)</th><th>Success</th><th>Practise</th></tr>
+{% for m, p, s, n in [('GET','/employees','200','search, department, sort, order, page, limit'),('GET','/employees/{id}','200','path parameter, 404'),('POST','/employees','201','body, Location header, 409, 422'),('PUT','/employees/{id}','200','full replace'),('PATCH','/employees/{id}','200','partial update, 400'),('DELETE','/employees/{id}','204','empty response'),('POST','/reset','200','restore sample data')] %}
+<tr><td><span class="pill">{{ m }}</span></td><td><code>{{ p }}</code></td><td>{{ s }}</td><td>{{ n }}</td></tr>{% endfor %}</table></div>
+{% endblock %}

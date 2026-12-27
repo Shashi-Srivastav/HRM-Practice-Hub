@@ -5,7 +5,7 @@
   <title>HRM Practice Hub</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
-  <link rel="stylesheet" href="/static/css/app.css?v=3">
+  <link rel="stylesheet" href="/static/css/app.css?v=4">
 </head>
 <body>
   <nav>
@@ -15,5 +15,16 @@
     <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
   </nav>
   <main>{% block content %}{% endblock %}</main>
+  <footer>
+    <div class="cols">
+      <div><b class="brand">HRM Hub</b><p>A practice app for UI, API and AI-assisted testing.</p></div>
+      {% for title, links in [('Practice', [('UI automation','/automation'),('API testing','/api-testing'),('AI automation','/ai')]),
+        ('API', [('Swagger docs','/docs'),('API reference','/redoc'),('Postman collection','/static/postman/hrm-api-lab.json')]),
+        ('Learn', [('Playwright','https://playwright.dev/python/'),('Postman docs','https://learning.postman.com/'),('FastAPI','https://fastapi.tiangolo.com/'),('Gemini API','https://ai.google.dev/')]),
+        ('Account', [('Log in','/login'),('Log out','/logout'),('Coming soon','/future')])] %}
+      <div><h4>{{ title }}</h4>{% for label, url in links %}<a href="{{ url }}">{{ label }}</a>{% endfor %}</div>{% endfor %}
+    </div>
+    <div class="bottom"><span>© 2026 HRM Practice Hub. Sample data only.</span><a href="#">Back to top</a></div>
+  </footer>
 </body>
 </html>

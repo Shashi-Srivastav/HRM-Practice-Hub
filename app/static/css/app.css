@@ -52,3 +52,10 @@ section{flex:1;min-width:0}
 dialog{padding:1.5rem}iframe{width:100%;background:#fff;border:1px solid var(--line);border-radius:12px}
 @media(max-width:46rem){.hub{flex-direction:column;align-items:stretch}aside{position:static}nav{position:static}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+body{display:flex;flex-direction:column}main{width:100%;flex:1}
+footer{background:var(--card);border-top:1px solid var(--line);padding:3rem 1.25rem 1.5rem}
+.cols,.bottom{max-width:69.5rem;margin:auto}
+.cols{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:2rem}
+footer h4{margin:0 0 .6rem}footer .cols a{display:block;padding:.2rem 0;color:var(--muted);text-decoration:none}footer a:hover{text-decoration:underline}
+.bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem;margin-top:2rem;padding-top:1.25rem;border-top:1px solid var(--line);color:var(--muted);font-size:.88rem}
+@media(max-width:46rem){.cols{grid-template-columns:1fr 1fr}}
