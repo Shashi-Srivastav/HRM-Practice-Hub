@@ -1,6 +1,6 @@
 # HRM Practice Hub: complete project documentation
 
-Version 9, 27 December 2026. This one file describes the idea, design, behaviour, history and full source of the project.
+Version 11, 27 December 2026. This one file describes the idea, design, behaviour, history and full source of the project.
 
 ## 0. Instructions for any AI model reading this
 
@@ -43,6 +43,10 @@ mindmap
 ```
 
 Version 9: favicon `app/static/favicon.svg`; longer API guide; lab tokens are signed and need no storage; Vercel support (entry `app/main.py`, databases in `/tmp` so data is temporary, AI switched off when `VERCEL` is set, `SECRET_KEY` set as a Vercel environment variable).
+
+Version 10: login lasts 30 days across restarts (key kept in `.secret_key`), header Log out link, 10 wrong passwords per minute limit, security headers. New hub section `/automation/bugs` with 8 deliberate UI defects, and deliberate API defects under `/api/lab/buggy`. Never fix these unless asked.
+
+Version 11: header, home and footer switch between Log in and Log out; AI page has its own guide; UI automation framework version 1 in `automation/` (Python, pytest, Playwright, Page Object Model, HTML and JUnit reports, traces, defect log, CI in `.github/workflows/ui-tests.yml`). See `automation/FRAMEWORK.md`.
 
 ## 2. What the owner asked for, and what was done
 
@@ -260,18 +264,18 @@ Open http://127.0.0.1:8000. Do not move a `.venv`; delete and recreate it.
 
 ```mermaid
 pie showData
-  "Python" : 658
-  "HTML" : 318
+  "Python" : 1123
+  "HTML" : 349
   "JSON" : 377
   "CSS" : 77
-  "JavaScript" : 171
+  "JavaScript" : 178
 ```
 
 ### Test ID patterns in the templates
 
 Values with `{{ }}` are filled in per row or item.
 
-`accordion`, `action-result`, `add-item`, `ai-left`, `ai-result`, `ai-source`, `ai-title`, `ai-{{ id }}-input`, `ai-{{ id }}-run`, `api-title`, `autosuggest`, `btn-target`, `btn-{{ id }}`, `check-{{ c|lower }}`, `credits`, `date`, `delayed`, `delete-{{ e.id }}`, `disabled`, `docs-title`, `download`, `download-collection`, `download-docs`, `drag`, `drop`, `dropdown`, `edit-{{ e.id }}`, `emp-custom-department`, `emp-department`, `emp-save`, `emp-{{ f }}`, `employee-row`, `employee-table`, `form-reset`, `form-result`, `form-submit`, `home-login`, `hover`, `iframe`, `item-list`, `leave-employee`, `leave-end`, `leave-reason`, `leave-row`, `leave-start`, `leave-submit`, `leave-table`, `load`, `load-result`, `load-sample-employees`, `load-sample-leave`, `login-error`, `login-password`, `login-submit`, `login-username`, `logout`, `menu-{{ key }}`, `message`, `modal`, `modal-close`, `modal-open`, `multiselect`, `nav-{{ id }}`, `new-tab`, `number`, `owner-github`, `page-title`, `password`, `radio-{{ loop.index }}`, `readonly`, `remove-item`, `scroll-box`, `search-button`, `search-input`, `search-reset`, `shadow-host`, `shadow-input`, `slider`, `sort-name`, `status-{{ l.id }}`, `tab-1`, `tab-2`, `tab-panel`, `text`, `textarea`, `theme-auto`, `theme-christmas`, `theme-off`, `theme-select`, `theme-summer`, `theme-winter`, `tooltip`, `upload`, `{{ s }}-{{ l.id }}`
+`accordion`, `action-result`, `add-item`, `ai-left`, `ai-result`, `ai-source`, `ai-title`, `ai-{{ id }}-input`, `ai-{{ id }}-run`, `api-title`, `autosuggest`, `btn-target`, `btn-{{ id }}`, `bug-all`, `bug-count`, `bug-count-btn`, `bug-email`, `bug-email-btn`, `bug-email-msg`, `bug-item-{{ i }}`, `bug-label`, `bug-list`, `bug-password`, `bug-save`, `bug-save-msg`, `bug-sort-btn`, `bug-total`, `check-{{ c|lower }}`, `credits`, `date`, `delayed`, `delete-{{ e.id }}`, `disabled`, `docs-title`, `download`, `download-collection`, `download-docs`, `drag`, `drop`, `dropdown`, `edit-{{ e.id }}`, `emp-custom-department`, `emp-department`, `emp-save`, `emp-{{ f }}`, `employee-row`, `employee-table`, `form-reset`, `form-result`, `form-submit`, `home-login`, `home-logout`, `home-open`, `hover`, `iframe`, `item-list`, `leave-employee`, `leave-end`, `leave-reason`, `leave-row`, `leave-start`, `leave-submit`, `leave-table`, `load`, `load-result`, `load-sample-employees`, `load-sample-leave`, `login-error`, `login-password`, `login-submit`, `login-username`, `logout`, `menu-{{ key }}`, `message`, `modal`, `modal-close`, `modal-open`, `multiselect`, `nav-login`, `nav-logout`, `nav-{{ id }}`, `new-tab`, `number`, `owner-github`, `page-title`, `password`, `radio-{{ loop.index }}`, `readonly`, `remove-item`, `scroll-box`, `search-button`, `search-input`, `search-reset`, `shadow-host`, `shadow-input`, `slider`, `sort-name`, `status-{{ l.id }}`, `tab-1`, `tab-2`, `tab-panel`, `text`, `textarea`, `theme-auto`, `theme-christmas`, `theme-off`, `theme-select`, `theme-summer`, `theme-winter`, `tooltip`, `upload`, `{{ s }}-{{ l.id }}`
 
 ## 12. Source code
 
@@ -294,6 +298,8 @@ python-dotenv
 __pycache__/
 *.db
 .env
+.secret_key
+reports/
 ~~~~
 
 ### FILE: .vercelignore
@@ -303,6 +309,9 @@ __pycache__/
 .env
 *.db
 __pycache__/
+.secret_key
+reports/
+automation/
 ~~~~
 
 ### FILE: app/static/favicon.svg
@@ -323,14 +332,43 @@ SECRET_KEY=change-me
 import os
 import secrets
 from fastapi import FastAPI
+from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 from .routers import ai, auth, lab, pages
 from .seed import seed
 
 seed()
+
+
+def session_secret() -> str:
+    """Same key after every restart or reload, so logins survive."""
+    if os.getenv("SECRET_KEY"):
+        return os.environ["SECRET_KEY"]
+    file = Path(".secret_key")
+    try:
+        if not file.exists():
+            file.write_text(secrets.token_hex(32))
+        return file.read_text().strip()
+    except OSError:
+        return secrets.token_hex(32)
+
+
 app = FastAPI(title="HRM Practice Hub")
-app.add_middleware(SessionMiddleware, secret_key=os.getenv("SECRET_KEY") or secrets.token_hex(32), same_site="strict")
+app.add_middleware(SessionMiddleware, secret_key=session_secret(), same_site="lax", max_age=30 * 24 * 3600,
+                   https_only=bool(os.getenv("VERCEL")))
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    if response.headers.get("content-type", "").startswith("text/html"):
+        response.headers["Cache-Control"] = "no-store"  # Back button never shows a stale login state
+    return response
+
+
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 app.include_router(lab.router)
 app.include_router(auth.router)
@@ -451,6 +489,7 @@ def seed():
 
 ~~~~
 import json
+import time
 from datetime import date
 from pathlib import Path
 from fastapi import APIRouter, Depends, Form, Request
@@ -481,7 +520,8 @@ SAMPLE_PEOPLE = [("Aarav", "Sharma", "QA", "Test Engineer"), ("Meera", "Kapoor",
                  ("Rohan", "Das", "Finance", "Accountant"), ("Nisha", "Paul", "QA", "SDET")]
 
 SECTIONS = {"employees": "Employees", "leave": "Leave", "forms": "Form controls",
-            "actions": "Clicks and alerts", "widgets": "Advanced widgets"}
+            "actions": "Clicks and alerts", "widgets": "Advanced widgets",
+            "bugs": "Bugs and defects"}
 
 
 def page(request, name, status=200, **data):
@@ -499,14 +539,23 @@ def home(request: Request):
 
 @router.get("/login")
 def login_form(request: Request):
+    if "user" in request.session:
+        return go("/automation/employees")
     return page(request, "login.html")
+
+
+FAILS: list[float] = []  # recent wrong passwords
 
 
 @router.post("/login")
 def login(request: Request, username: str = Form(""), password: str = Form(""),
           db: Session = Depends(get_db)):
+    FAILS[:] = [t for t in FAILS if time.time() - t < 60]
+    if len(FAILS) >= 10:
+        return page(request, "login.html", 429, error="Too many attempts. Wait one minute.")
     user = db.query(User).filter_by(username=username).first()
     if not user or not check_password(password, user.password_hash):
+        FAILS.append(time.time())
         return page(request, "login.html", 401, error="Wrong username or password.")
     request.session["user"] = user.username
     return go("/automation/employees")
@@ -1017,6 +1066,29 @@ def reset():
     return {"message": "Data reset", "count": len(SEED)}
 
 
+# ---- Deliberate API defects. Do not fix: tests are meant to fail here. ----
+@api.get("/buggy/employees")
+def bug_list(department: str = "", order: str = "asc", db: Session = Depends(db_session)):
+    rows = [out(e) for e in db.scalars(select(Staff).order_by(Staff.salary))]  # ignores order
+    return {"total": len(rows) + 1, "data": rows}  # wrong total, ignores department
+
+
+@api.get("/buggy/employees/{emp_id}")
+def bug_get(emp_id: int, db: Session = Depends(db_session)):
+    item = db.get(Staff, emp_id)
+    return {**out(item), "salary": str(item.salary)} if item else None  # string salary, 200 for missing
+
+
+@api.post("/buggy/employees", status_code=200)  # should be 201
+def bug_create(body: dict):
+    return {"id": 999, **body}  # no validation
+
+
+@api.delete("/buggy/employees/{emp_id}", status_code=200)  # should be 204 and delete
+def bug_delete(emp_id: int):
+    return {"message": "Deleted"}
+
+
 router.include_router(api)
 ~~~~
 
@@ -1039,6 +1111,7 @@ router.include_router(api)
     {% set path = request.url.path %}
     {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/documentation','docs','Documentation','/documentation'), ('/future','future','Coming Soon','/future')] %}
     <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
+    {% if request.session.user %}<a href="/logout" data-testid="nav-logout">Log out</a>{% else %}<a href="/login" data-testid="nav-login">Log in</a>{% endif %}
     <details class="theme">
       <summary id="theme-toggle" data-testid="theme-select">Theme</summary>
       <div id="theme-menu">
@@ -1057,7 +1130,7 @@ router.include_router(api)
       {% for title, links in [('Practice', [('UI automation','/automation'),('API testing','/api-testing'),('AI automation','/ai')]),
         ('API', [('Swagger docs','/docs'),('API reference','/redoc'),('Postman collection','/static/postman/hrm-api-lab.json')]),
         ('Learn', [('Playwright','https://playwright.dev/python/'),('Postman docs','https://learning.postman.com/'),('FastAPI','https://fastapi.tiangolo.com/'),('Gemini API','https://ai.google.dev/')]),
-        ('Account', [('Log in','/login'),('Log out','/logout'),('Coming soon','/future')])] %}
+        ('Account', [('Log out','/logout') if request.session.user else ('Log in','/login'),('Coming soon','/future')])] %}
       <div><h4>{{ title }}</h4>{% for label, url in links %}<a href="{{ url }}">{{ label }}</a>{% endfor %}</div>{% endfor %}
     </div>
     {% set s = site() %}
@@ -1080,8 +1153,9 @@ router.include_router(api)
 {% extends "base.html" %}{% block content %}
 <div class="hero"><h1>A practice HR app, built to be tested</h1>
 <p>UI automation, API testing and AI-assisted testing in one project.</p>
-<a class="button" href="/login" data-testid="home-login">Log in</a>
-<p>Demo account: <code>admin</code> / <code>admin123</code></p></div>
+{% if request.session.user %}<a class="button" href="/automation/employees" data-testid="home-open">Open the app</a> <a class="button" href="/logout" data-testid="home-logout">Log out</a>
+<p>Signed in as <strong>{{ request.session.user }}</strong></p>{% else %}<a class="button" href="/login" data-testid="home-login">Log in</a>
+<p>Demo account: <code>admin</code> / <code>admin123</code></p>{% endif %}</div>
 <div class="cards">
   <a class="card" href="/automation"><h2>UI automation</h2><p>Forms, tables, popups, frames and drag and drop.</p></a>
   <a class="card" href="/api-testing"><h2>API testing</h2><p>CRUD, auth and Postman assertions.</p></a>
@@ -1185,6 +1259,18 @@ router.include_router(api)
 <div class="tip" tabindex="0" data-testid="hover">Hover over me<span data-testid="tooltip">Tooltip text</span></div>
 <p><a href="/" target="_blank" data-testid="new-tab">Open new tab</a> · <a download="sample.txt" href="data:text/plain,Practice%20file" data-testid="download">Download file</a></p>
 
+{% elif section == "bugs" %}
+<p>Every card below has a deliberate defect. Write a test for the requirement; it should fail.</p>
+<div class="cards">
+<div class="card"><h2>BUG-01 Cart total</h2><p>Requirement: total equals 120 + 80.</p><p>Total: <strong data-testid="bug-total">210</strong></p></div>
+<div class="card"><h2>BUG-02 Counter</h2><p>Requirement: each click adds 1.</p><button id="b-count" data-testid="bug-count-btn">Add</button> <strong id="b-num" data-testid="bug-count">0</strong></div>
+<div class="card"><h2>BUG-03 Email check</h2><p>Requirement: reject an email without @.</p><input id="b-mail" data-testid="bug-email"><button id="b-send" data-testid="bug-email-btn">Subscribe</button><p id="b-msg" data-testid="bug-email-msg"></p></div>
+<div class="card"><h2>BUG-04 Select all</h2><p>Requirement: ticks every box.</p><label><input type="checkbox" id="b-all" data-testid="bug-all"> Select all</label>{% for i in [1,2,3] %}<label><input type="checkbox" class="b-item" data-testid="bug-item-{{ i }}"> Item {{ i }}</label>{% endfor %}</div>
+<div class="card"><h2>BUG-05 Spelling</h2><p>Requirement: button reads “Submit”.</p><button data-testid="bug-label">Sumbit</button></div>
+<div class="card"><h2>BUG-06 Password</h2><p>Requirement: characters are hidden.</p><input type="text" data-testid="bug-password" value="secret123"></div>
+<div class="card"><h2>BUG-07 Sorting</h2><p>Requirement: numbers sort low to high.</p><button id="b-sort" data-testid="bug-sort-btn">Sort</button><ul id="b-list" data-testid="bug-list"><li>100</li><li>9</li><li>25</li></ul></div>
+<div class="card"><h2>BUG-08 Save button</h2><p>Requirement: saving shows “Saved”.</p><button id="b-save" data-testid="bug-save">Save</button><p id="b-saved" data-testid="bug-save-msg"></p></div>
+</div>
 {% else %}
 <h2>Modal</h2><button id="open" data-testid="modal-open">Open modal</button>
 <dialog id="modal" data-testid="modal"><p>This is a modal.</p><button id="close" data-testid="modal-close">Close</button></dialog>
@@ -1198,7 +1284,7 @@ router.include_router(api)
 <h2>Scrolling</h2><div class="box long" data-testid="scroll-box">{% for i in range(1, 31) %}<p>Row {{ i }}</p>{% endfor %}</div>
 {% endif %}
 </section></div>
-<script src="/static/js/hub.js"></script>
+<script src="/static/js/hub.js?v=2"></script>
 {% endblock %}
 ~~~~
 
@@ -1221,6 +1307,17 @@ router.include_router(api)
 {% endfor %}
 </div>
 {% if result %}<article class="card answer"><span class="pill" data-testid="ai-source">{{ source }}</span><div data-testid="ai-result">{{ result|safe }}</div></article>{% endif %}
+<h2>About this section</h2>
+{% for title, items in [
+ ('What it is', ['Two assistants for a tester: a test case generator and a failure analyzer.']),
+ ('Problem it solves', ['Writing first-draft test cases is slow.', 'Error logs take time to read, especially when you are new.']),
+ ('How it works', ['Your browser sends the text to the Python server.', 'The server checks login, page token and limits, adds instructions and calls Google Gemini.', 'The reply is escaped, formatted and shown. The key stays on the server.', 'Code: app/routers/ai.py and app/templates/ai.html.']),
+ ('How to use it', ['Write one requirement with its expected result, then Generate.', 'Or paste the error message with the failing line, then Analyze.', 'Check every case, replace TODO selectors and run the script yourself.']),
+ ('Limits', ['20 calls in 24 hours, 15 seconds apart, one at a time.', 'Up to 2,000 characters. Repeating an input reuses the saved answer until restart.', 'AI is switched off on the public Vercel site.']),
+ ('Warnings', ['AI can be wrong or invent selectors.', 'Never paste passwords, keys, personal or company data.', 'Never commit .env. Change the key if it is ever exposed.', 'App limits cannot protect a leaked key. Keep billing off for practice.']),
+ ('Do not', ['Do not script repeated requests or share your login.', 'Do not present AI output as your own checked work before checking it.'])] %}
+<details class="card" style="margin:.5rem 0;padding:1rem 1.25rem" {{ 'open' if loop.first }}><summary><strong>{{ title }}</strong></summary><ul>{% for i in items %}<li>{{ i }}</li>{% endfor %}</ul></details>
+{% endfor %}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script>
@@ -1340,6 +1437,12 @@ def create(body: EmployeeIn, ...):</pre></div>
 <div class="code"><pre>pm.test("{{ name }}", () => pm.response.to.have.status({{ expect[:3] }}));</pre></div></details>{% endfor %}
 {% endfor %}
 <p>The HRM app’s own user (<code>admin</code>) has separate login routes: <code>POST /api/auth/login</code> and <code>/api/auth/logout</code>.</p>
+
+<h2 id="bugs">Bug hunting endpoints</h2>
+<p>These are broken on purpose. Assert the correct behaviour and watch the test fail. Base: <code>/api/lab/buggy</code>. No key needed; nothing is saved or deleted.</p>
+<div class="scroll"><table><tr><th>Request</th><th>Correct behaviour</th></tr>
+{% for r, x in [('GET /employees?department=QA','Only QA, and total matches the rows'),('GET /employees?order=desc','Highest salary first'),('GET /employees/1','salary is a number'),('GET /employees/9999','404'),('POST /employees with {"salary": -5}','422; a valid create returns 201'),('DELETE /employees/1','204, then GET gives 404')] %}<tr><td><code>{{ r }}</code></td><td>{{ x }}</td></tr>{% endfor %}</table></div>
+<div class="code"><pre>pm.test("salary is a number", () => pm.expect(pm.response.json().salary).to.be.a("number"));</pre></div>
 
 <h2>Field rules</h2>
 <p>Names: 1 to 50 characters. Email: valid and unique. Department: QA, IT, HR, Sales or Finance. Salary: whole number from 0 to 10000000. Extra fields are refused.</p>
@@ -1522,6 +1625,13 @@ on('add', 'click', () => $('list').insertAdjacentHTML('beforeend', `<li>Item ${$
 on('remove', 'click', () => $('list').lastElementChild?.remove());
 on('load', 'click', () => { $('loaded').textContent = 'Loading...'; setTimeout(() => $('loaded').textContent = 'Data loaded', 3000); });
 if ($('shadow')) $('shadow').attachShadow({ mode: 'open' }).innerHTML = '<input data-testid="shadow-input" placeholder="Inside shadow DOM">';
+
+// Deliberate defects for the Bugs section. Do not fix.
+on('b-count', 'click', () => $('b-num').textContent = +$('b-num').textContent + 2);
+on('b-send', 'click', () => $('b-msg').textContent = $('b-mail').value ? 'Subscribed' : 'Enter an email');
+on('b-all', 'change', e => [...document.querySelectorAll('.b-item')].slice(0, -1).forEach(b => b.checked = e.target.checked));
+on('b-sort', 'click', () => [...$('b-list').children].sort((a, b) => a.textContent.localeCompare(b.textContent)).forEach(li => $('b-list').append(li)));
+on('b-save', 'click', () => $('b-saved').textContent = 'Error: not saved');
 ~~~~
 
 ### FILE: app/static/js/themes.js
@@ -2031,5 +2141,536 @@ if ($('shadow')) $('shadow').attachShadow({ mode: 'open' }).innerHTML = '<input 
   }
  ]
 }
+~~~~
+
+### FILE: automation/config.py
+
+~~~~
+import os
+
+BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:8000")
+USERNAME = os.getenv("HRM_USER", "admin")
+PASSWORD = os.getenv("HRM_PASSWORD", "admin123")
+~~~~
+
+### FILE: automation/conftest.py
+
+~~~~
+import subprocess, sys, time, urllib.request
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+from config import BASE_URL, PASSWORD, USERNAME
+from pages.employee_page import EmployeePage
+from pages.login_page import LoginPage
+from utils.data import new_employee
+
+ROOT = Path(__file__).parent
+FAILURES = []
+
+
+def is_up():
+    try:
+        urllib.request.urlopen(BASE_URL, timeout=2)
+        return True
+    except OSError:
+        return False
+
+
+@pytest.fixture(scope="session")
+def base_url():
+    """Uses a running server, or starts the local one for this run."""
+    server = None
+    if not is_up():
+        if "127.0.0.1:8000" not in BASE_URL:
+            pytest.exit(f"Cannot reach {BASE_URL}")
+        server = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app"], cwd=ROOT.parent)
+        for _ in range(40):
+            if is_up():
+                break
+            time.sleep(0.5)
+    yield BASE_URL
+    if server:
+        server.terminate()
+
+
+@pytest.fixture(scope="session")
+def auth_state(browser, base_url, tmp_path_factory):
+    """Log in once and reuse the session in every test."""
+    context = browser.new_context(base_url=base_url)
+    LoginPage(context.new_page()).open().login(USERNAME, PASSWORD)
+    path = tmp_path_factory.mktemp("auth") / "state.json"
+    context.storage_state(path=path)
+    context.close()
+    return path
+
+
+@pytest.fixture
+def logged_in(new_context, auth_state):
+    return new_context(storage_state=auth_state).new_page()
+
+
+@pytest.fixture
+def employee(logged_in):
+    """A fresh employee for one test, removed afterwards."""
+    page = EmployeePage(logged_in).open()
+    data = new_employee()
+    page.add(data)
+    yield data
+    page.open().delete_if_present(data["email"])
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    report = (yield).get_result()
+    if report.failed:
+        message = str(call.excinfo.value).strip().splitlines()[0]
+        kind = "Planted defect" if item.get_closest_marker("bug") else "Needs investigation"
+        FAILURES.append((item.name, kind, message.replace("|", "/")[:160]))
+
+
+def pytest_sessionfinish(session):
+    """A simple defect log, rewritten on each run."""
+    (ROOT / "reports").mkdir(exist_ok=True)
+    rows = [f"| {i} | {n} | {k} | {m} | Open |" for i, (n, k, m) in enumerate(FAILURES, 1)]
+    (ROOT / "reports" / "defects.md").write_text("\n".join(
+        [f"# Defect log, {datetime.now():%Y-%m-%d %H:%M}", "", "| # | Test | Type | Failure | Status |",
+         "|---|---|---|---|---|", *rows]) + "\n", encoding="utf-8")
+~~~~
+
+### FILE: automation/pages/__init__.py
+
+~~~~
+
+~~~~
+
+### FILE: automation/pages/base_page.py
+
+~~~~
+class BasePage:
+    PATH = "/"
+
+    def __init__(self, page):
+        self.page = page
+
+    def open(self):
+        self.page.goto(self.PATH)
+        return self
+
+    def by(self, test_id):
+        return self.page.get_by_test_id(test_id)
+~~~~
+
+### FILE: automation/pages/employee_page.py
+
+~~~~
+from pages.base_page import BasePage
+
+
+class EmployeePage(BasePage):
+    PATH = "/automation/employees"
+
+    def row(self, email):
+        return self.by("employee-row").filter(has_text=email)
+
+    def fill(self, data):
+        for field in ("first_name", "last_name", "email", "job_title"):
+            self.by(f"emp-{field}").fill(data[field])
+        self.by("emp-department").select_option(data["department"])
+
+    def add(self, data):
+        self.fill(data)
+        self.by("emp-save").click()
+
+    def edit(self, email, **changes):
+        self.row(email).get_by_role("link", name="Edit").click()
+        for field, value in changes.items():
+            self.by(f"emp-{field}").fill(value)
+        self.by("emp-save").click()
+
+    def delete(self, email):
+        self.page.once("dialog", lambda d: d.accept())
+        self.row(email).get_by_role("button", name="Delete").click()
+
+    def delete_if_present(self, email):
+        if self.row(email).count():
+            self.delete(email)
+
+    def search(self, text):
+        self.by("search-input").fill(text)
+        self.by("search-button").click()
+~~~~
+
+### FILE: automation/pages/leave_page.py
+
+~~~~
+from pages.base_page import BasePage
+
+
+class LeavePage(BasePage):
+    PATH = "/automation/leave"
+
+    def request(self, start, end, reason):
+        self.by("leave-start").fill(start)
+        self.by("leave-end").fill(end)
+        self.by("leave-reason").fill(reason)
+        self.by("leave-submit").click()
+
+    def row(self, reason):
+        return self.by("leave-row").filter(has_text=reason)
+~~~~
+
+### FILE: automation/pages/login_page.py
+
+~~~~
+from pages.base_page import BasePage
+
+
+class LoginPage(BasePage):
+    PATH = "/login"
+
+    def login(self, username, password):
+        self.by("login-username").fill(username)
+        self.by("login-password").fill(password)
+        self.by("login-submit").click()
+~~~~
+
+### FILE: automation/pytest.ini
+
+~~~~
+[pytest]
+pythonpath = .
+testpaths = tests
+addopts = --html=reports/report.html --self-contained-html --junitxml=reports/junit.xml --screenshot=only-on-failure --tracing=retain-on-failure --output=reports/artifacts
+markers =
+    smoke: critical paths
+    regression: full functional checks
+    bug: planted defects that are expected to fail
+~~~~
+
+### FILE: automation/requirements.txt
+
+~~~~
+pytest
+pytest-playwright
+pytest-html
+~~~~
+
+### FILE: automation/run.ps1
+
+~~~~
+# Usage: .\run.ps1            functional tests (should pass)
+#        .\run.ps1 bug        planted defects (should fail)
+#        .\run.ps1 smoke      quick check
+param([string]$suite = "not bug")
+Set-Location $PSScriptRoot
+if (-not (Test-Path .venv)) { python -m venv .venv }
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pip install -q -r requirements.txt -r ..\requirements.txt
+& $py -m playwright install chromium
+& $py -m pytest -m $suite --headed
+Invoke-Item reports\report.html
+~~~~
+
+### FILE: automation/tests/test_controls.py
+
+~~~~
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+pytestmark = pytest.mark.regression
+
+
+def test_form_controls(logged_in, tmp_path):
+    p = logged_in
+    p.goto("/automation/forms")
+    upload = tmp_path / "cv.txt"
+    upload.write_text("sample")
+    for test_id, value in [("text", "hello"), ("password", "pw"), ("number", "7"), ("date", "2027-01-01"),
+                           ("textarea", "notes"), ("autosuggest", "Delhi"), ("slider", "80")]:
+        p.get_by_test_id(test_id).fill(value)
+    p.get_by_test_id("dropdown").select_option("India")
+    p.get_by_test_id("multiselect").select_option(["Python", "SQL"])
+    p.get_by_test_id("check-music").check()
+    p.get_by_test_id("radio-2").check()
+    p.get_by_test_id("upload").set_input_files(upload)
+    expect(p.get_by_test_id("readonly")).not_to_be_editable()
+    expect(p.get_by_test_id("disabled")).to_be_disabled()
+    p.get_by_test_id("form-submit").click()
+    for text in ["hello", "India", "Python", "Music", "Part time", "cv.txt"]:
+        expect(p.get_by_test_id("form-result")).to_contain_text(text)
+    p.get_by_test_id("form-reset").click()
+    expect(p.get_by_test_id("text")).to_have_value("")
+
+
+@pytest.mark.parametrize("button, expected", [("single", "Clicked"), ("double", "Double clicked"),
+                                              ("context", "Right clicked")])
+def test_clicks(logged_in, button, expected):
+    logged_in.goto("/automation/actions")
+    target = logged_in.get_by_test_id(f"btn-{button}")
+    if button == "double":
+        target.dblclick()
+    else:
+        target.click(button="right" if button == "context" else "left")
+    expect(logged_in.get_by_test_id("action-result")).to_have_text(expected)
+
+
+@pytest.mark.parametrize("button, accept, expected", [("alert", True, "Alert closed"),
+    ("confirm", True, "Accepted"), ("confirm", False, "Dismissed"), ("prompt", True, "Prompt value: Asha")])
+def test_dialogs(logged_in, button, accept, expected):
+    logged_in.goto("/automation/actions")
+    logged_in.once("dialog", lambda d: d.accept("Asha") if accept else d.dismiss())
+    logged_in.get_by_test_id(f"btn-{button}").click()
+    expect(logged_in.get_by_test_id("action-result")).to_have_text(expected)
+
+
+def test_waits_window_download(logged_in):
+    p = logged_in
+    p.goto("/automation/actions")
+    p.get_by_test_id("btn-delay").click()
+    expect(p.get_by_test_id("delayed")).to_be_visible()
+    p.get_by_test_id("btn-enable").click()
+    expect(p.get_by_test_id("btn-target")).to_be_enabled()
+    p.get_by_test_id("btn-toast").click()
+    expect(p.get_by_test_id("toast")).to_be_visible()
+    p.get_by_test_id("hover").hover()
+    expect(p.get_by_test_id("tooltip")).to_be_visible()
+    with p.expect_popup() as popup:
+        p.get_by_test_id("new-tab").click()
+    expect(popup.value).to_have_title(re.compile("HRM"))
+    with p.expect_download() as download:
+        p.get_by_test_id("download").click()
+    assert download.value.suggested_filename == "sample.txt"
+
+
+def test_widgets(logged_in):
+    p = logged_in
+    p.goto("/automation/widgets")
+    p.get_by_test_id("modal-open").click()
+    expect(p.get_by_test_id("modal")).to_be_visible()
+    p.get_by_test_id("modal-close").click()
+    p.get_by_test_id("tab-2").click()
+    expect(p.get_by_test_id("tab-panel")).to_have_text("Job details")
+    p.get_by_test_id("accordion").locator("summary").click()
+    expect(p.get_by_text("Hidden policy text.")).to_be_visible()
+    p.get_by_test_id("drag").drag_to(p.get_by_test_id("drop"))
+    expect(p.get_by_test_id("drop")).to_have_text("Dropped!")
+    p.get_by_test_id("add-item").click()
+    expect(p.get_by_test_id("item-list").locator("li")).to_have_count(1)
+    p.get_by_test_id("load").click()
+    expect(p.get_by_test_id("load-result")).to_have_text("Data loaded")
+    frame = p.frame_locator("[data-testid=iframe]")
+    frame.get_by_test_id("frame-input").fill("in frame")
+    frame.get_by_role("button").click()
+    expect(frame.get_by_role("button")).to_have_text("Clicked")
+    p.get_by_test_id("shadow-input").fill("in shadow")
+    p.get_by_text("Row 30", exact=True).scroll_into_view_if_needed()
+~~~~
+
+### FILE: automation/tests/test_employees.py
+
+~~~~
+import pytest
+from playwright.sync_api import expect
+
+from pages.employee_page import EmployeePage
+from utils.data import new_employee
+
+
+@pytest.mark.smoke
+def test_create(logged_in, employee):
+    expect(EmployeePage(logged_in).row(employee["email"])).to_be_visible()
+
+
+@pytest.mark.regression
+def test_update(logged_in, employee):
+    page = EmployeePage(logged_in)
+    page.edit(employee["email"], job_title="Lead")
+    expect(page.row(employee["email"])).to_contain_text("Lead")
+
+
+@pytest.mark.smoke
+def test_delete(logged_in, employee):
+    page = EmployeePage(logged_in)
+    page.delete(employee["email"])
+    expect(page.row(employee["email"])).to_have_count(0)
+
+
+@pytest.mark.regression
+def test_search(logged_in, employee):
+    page = EmployeePage(logged_in)
+    page.search(employee["last_name"])
+    expect(page.by("employee-row")).to_have_count(1)
+
+
+@pytest.mark.regression
+def test_duplicate_email_refused(logged_in, employee):
+    page = EmployeePage(logged_in)
+    page.add(new_employee(email=employee["email"]))
+    expect(page.by("message")).to_have_text("Email already exists")
+
+
+@pytest.mark.regression
+def test_load_samples(logged_in):
+    page = EmployeePage(logged_in).open()
+    page.by("load-sample-employees").click()
+    expect(page.by("message")).to_contain_text("sample employees added")
+~~~~
+
+### FILE: automation/tests/test_leave.py
+
+~~~~
+import uuid
+
+import pytest
+from playwright.sync_api import expect
+
+from pages.leave_page import LeavePage
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("button, status", [("Approve", "approved"), ("Reject", "rejected")])
+def test_leave_decision(logged_in, employee, button, status):
+    page = LeavePage(logged_in).open()
+    reason = uuid.uuid4().hex
+    page.by("leave-employee").select_option(label=f"{employee['first_name']} {employee['last_name']}")
+    page.request("2027-02-01", "2027-02-02", reason)
+    page.row(reason).get_by_role("button", name=button).click()
+    expect(page.row(reason)).to_contain_text(status)
+
+
+@pytest.mark.regression
+def test_end_before_start(logged_in, employee):
+    page = LeavePage(logged_in).open()
+    page.request("2027-02-05", "2027-02-01", "bad dates")
+    expect(page.by("message")).to_have_text("End date is before start date")
+~~~~
+
+### FILE: automation/tests/test_login.py
+
+~~~~
+import pytest
+from playwright.sync_api import expect
+
+from config import PASSWORD, USERNAME
+from pages.login_page import LoginPage
+
+
+@pytest.mark.smoke
+def test_valid_login_then_logout(page):
+    LoginPage(page).open().login(USERNAME, PASSWORD)
+    expect(page.get_by_test_id("page-title")).to_have_text("Employees")
+    page.goto("/")
+    expect(page.get_by_test_id("home-logout")).to_be_visible()
+    page.get_by_test_id("nav-logout").click()
+    expect(page.get_by_test_id("nav-login")).to_be_visible()
+
+
+@pytest.mark.regression
+def test_wrong_password(page):
+    LoginPage(page).open().login(USERNAME, "wrong")
+    expect(page.get_by_test_id("login-error")).to_be_visible()
+
+
+@pytest.mark.regression
+def test_protected_page_needs_login(page):
+    page.goto("/automation/employees")
+    expect(page.get_by_test_id("login-submit")).to_be_visible()
+~~~~
+
+### FILE: automation/tests/test_planted_bugs.py
+
+~~~~
+"""Each test states the correct requirement, so it fails while the defect exists."""
+import pytest
+from playwright.sync_api import expect
+
+pytestmark = pytest.mark.bug
+
+
+@pytest.fixture
+def bugs(logged_in):
+    logged_in.goto("/automation/bugs")
+    return logged_in
+
+
+def test_bug01_total(bugs):
+    expect(bugs.get_by_test_id("bug-total")).to_have_text("200", timeout=2000)
+
+
+def test_bug02_counter(bugs):
+    bugs.get_by_test_id("bug-count-btn").click()
+    expect(bugs.get_by_test_id("bug-count")).to_have_text("1", timeout=2000)
+
+
+def test_bug03_email(bugs):
+    bugs.get_by_test_id("bug-email").fill("not-an-email")
+    bugs.get_by_test_id("bug-email-btn").click()
+    expect(bugs.get_by_test_id("bug-email-msg")).not_to_have_text("Subscribed", timeout=2000)
+
+
+def test_bug04_select_all(bugs):
+    bugs.get_by_test_id("bug-all").check()
+    expect(bugs.get_by_test_id("bug-item-3")).to_be_checked(timeout=2000)
+
+
+def test_bug05_spelling(bugs):
+    expect(bugs.get_by_test_id("bug-label")).to_have_text("Submit", timeout=2000)
+
+
+def test_bug06_password_hidden(bugs):
+    expect(bugs.get_by_test_id("bug-password")).to_have_attribute("type", "password", timeout=2000)
+
+
+def test_bug07_sort(bugs):
+    bugs.get_by_test_id("bug-sort-btn").click()
+    expect(bugs.get_by_test_id("bug-list").locator("li")).to_have_text(["9", "25", "100"], timeout=2000)
+
+
+def test_bug08_save(bugs):
+    bugs.get_by_test_id("bug-save").click()
+    expect(bugs.get_by_test_id("bug-save-msg")).to_have_text("Saved", timeout=2000)
+~~~~
+
+### FILE: automation/utils/__init__.py
+
+~~~~
+
+~~~~
+
+### FILE: automation/utils/data.py
+
+~~~~
+import uuid
+
+
+def new_employee(**changes):
+    tag = uuid.uuid4().hex[:8]
+    return {"first_name": "Auto", "last_name": tag, "email": f"auto.{tag}@test.local",
+            "department": "QA", "job_title": "Tester", **changes}
+~~~~
+
+### FILE: .github/workflows/ui-tests.yml
+
+~~~~
+name: UI tests
+on: [push, pull_request]
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt -r automation/requirements.txt
+      - run: playwright install --with-deps chromium
+      - run: pytest -c automation/pytest.ini --rootdir automation automation/tests -m "not bug"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: reports, path: "**/reports"}
 ~~~~
 
