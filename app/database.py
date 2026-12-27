@@ -1,7 +1,11 @@
+import os
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-engine = create_engine("sqlite:///hrm.db", connect_args={"check_same_thread": False})
+# Vercel only allows writing under /tmp, and that data is temporary.
+DATA = "/tmp/" if os.getenv("VERCEL") else ""
+engine = create_engine(f"sqlite:///{DATA}hrm.db", connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(bind=engine)
 
 

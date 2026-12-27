@@ -87,6 +87,8 @@ def ask_ai(prompt: str, key: str, model: str) -> str:
 
 
 def generate(prompt: str) -> tuple[str, str]:
+    if os.getenv("VERCEL"):
+        return "AI is off on the public site", "Run the project on your computer to use AI. This protects the API key and bill."
     env = {**os.environ, **dotenv_values(".env")}
     if not env.get("GEMINI_API_KEY"):
         return "No API key yet", "Add `GEMINI_API_KEY` to your `.env` file. No AI call was made."

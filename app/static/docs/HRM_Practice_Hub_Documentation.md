@@ -1,6 +1,6 @@
 # HRM Practice Hub: complete project documentation
 
-Version 8, 27 December 2026. This one file describes the idea, design, behaviour, history and full source of the project.
+Version 9, 27 December 2026. This one file describes the idea, design, behaviour, history and full source of the project.
 
 ## 0. Instructions for any AI model reading this
 
@@ -41,6 +41,8 @@ mindmap
       Test cases
       Failure analysis
 ```
+
+Version 9: favicon `app/static/favicon.svg`; longer API guide; lab tokens are signed and need no storage; Vercel support (entry `app/main.py`, databases in `/tmp` so data is temporary, AI switched off when `VERCEL` is set, `SECRET_KEY` set as a Vercel environment variable).
 
 ## 2. What the owner asked for, and what was done
 
@@ -258,8 +260,8 @@ Open http://127.0.0.1:8000. Do not move a `.venv`; delete and recreate it.
 
 ```mermaid
 pie showData
-  "Python" : 641
-  "HTML" : 263
+  "Python" : 658
+  "HTML" : 318
   "JSON" : 377
   "CSS" : 77
   "JavaScript" : 171
@@ -282,6 +284,7 @@ sqlalchemy
 jinja2
 python-multipart
 itsdangerous
+python-dotenv
 ~~~~
 
 ### FILE: .gitignore
@@ -291,6 +294,21 @@ itsdangerous
 __pycache__/
 *.db
 .env
+~~~~
+
+### FILE: .vercelignore
+
+~~~~
+.venv/
+.env
+*.db
+__pycache__/
+~~~~
+
+### FILE: app/static/favicon.svg
+
+~~~~
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#5146e5"/><stop offset="1" stop-color="#8b3ff0"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g)"/><path d="M17 16v32M17 32h30M47 16v32" stroke="#fff" stroke-width="8" stroke-linecap="round"/></svg>
 ~~~~
 
 ### FILE: .env.example
@@ -323,10 +341,14 @@ app.include_router(ai.router)
 ### FILE: app/database.py
 
 ~~~~
+import os
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-engine = create_engine("sqlite:///hrm.db", connect_args={"check_same_thread": False})
+# Vercel only allows writing under /tmp, and that data is temporary.
+DATA = "/tmp/" if os.getenv("VERCEL") else ""
+engine = create_engine(f"sqlite:///{DATA}hrm.db", connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(bind=engine)
 
 
@@ -756,6 +778,8 @@ def ask_ai(prompt: str, key: str, model: str) -> str:
 
 
 def generate(prompt: str) -> tuple[str, str]:
+    if os.getenv("VERCEL"):
+        return "AI is off on the public site", "Run the project on your computer to use AI. This protects the API key and bill."
     env = {**os.environ, **dotenv_values(".env")}
     if not env.get("GEMINI_API_KEY"):
         return "No API key yet", "Add `GEMINI_API_KEY` to your `.env` file. No AI call was made."
@@ -810,6 +834,9 @@ def ai_run(request: Request, tool: str = Form(""), text: str = Form(""), csrf: s
 
 ~~~~
 """API testing lab: its own database (api_lab.db), tokens and routes."""
+import hashlib
+import hmac
+import os
 import secrets
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
@@ -817,11 +844,21 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import create_engine, func, or_, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
+from ..database import DATA
 from .pages import page
 
-engine = create_engine("sqlite:///api_lab.db", connect_args={"check_same_thread": False})
+engine = create_engine(f"sqlite:///{DATA}api_lab.db", connect_args={"check_same_thread": False})
 router = APIRouter()
-tokens: set[str] = set()
+SECRET = (os.getenv("SECRET_KEY") or secrets.token_hex(32)).encode()
+
+
+def sign(value: str) -> str:
+    """Signed tokens need no storage, so any server instance can check them."""
+    return f"{value}.{hmac.new(SECRET, value.encode(), hashlib.sha256).hexdigest()}"
+
+
+def valid(token: str) -> bool:
+    return hmac.compare_digest(token.encode(), sign(token.split(".")[0]).encode())
 API_KEY = "lab-key-123"
 SEED = [("Maya", "Iyer", "QA", 52000), ("Noah", "Kim", "IT", 68000), ("Omar", "Ali", "HR", 47000),
         ("Priya", "Nair", "QA", 61000), ("Liam", "Fox", "Sales", 45000), ("Sara", "Diaz", "IT", 73000)]
@@ -885,7 +922,7 @@ class Credentials(BaseModel):
 
 
 def auth(authorization: str = Header(""), x_api_key: str = Header("")):
-    if x_api_key != API_KEY and authorization.removeprefix("Bearer ") not in tokens:
+    if x_api_key != API_KEY and not valid(authorization.removeprefix("Bearer ")):
         raise HTTPException(401, "Send a Bearer token or X-API-Key")
 
 
@@ -922,9 +959,7 @@ api = APIRouter(prefix="/api/lab", tags=["API lab"])
 def token(body: Credentials):
     if (body.username, body.password) != ("lab", "lab123"):
         raise HTTPException(401, "Wrong username or password")
-    value = secrets.token_hex(16)
-    tokens.add(value)
-    return {"token": value, "type": "Bearer"}
+    return {"token": sign(secrets.token_hex(16)), "type": "Bearer"}
 
 
 @api.get("/employees")
@@ -993,6 +1028,7 @@ router.include_router(api)
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HRM Practice Hub</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
   <link rel="stylesheet" href="/static/css/app.css?v=8">
@@ -1250,6 +1286,60 @@ pm.collectionVariables.set("id", pm.response.json().id);</pre></div>
 <div class="scroll"><table><tr><th>Do this</th><th>Request (after /api/lab)</th><th>Expect</th></tr>
 {% for a, r, x in [('Read one','GET /employees/{id}','200'),('Search','GET /employees?search=ra','200'),('Filter and sort','GET /employees?department=QA&sort=salary&order=desc','200'),('Paginate','GET /employees?page=2&limit=3','200'),('Replace, all fields','PUT /employees/{id}','200'),('Change one field: {"salary": 60000}','PATCH /employees/{id}','200'),('Delete','DELETE /employees/{id}','204'),('Read it again','GET /employees/{id}','404'),('Restore sample data','POST /reset','200')] %}<tr><td>{{ a }}</td><td><code>{{ r }}</code></td><td>{{ x }}</td></tr>{% endfor %}</table></div>
 <p>PUT, PATCH, DELETE and reset need the same X-API-Key header. GET does not.</p>
+
+<h2 id="behind">What happens behind the scenes</h2>
+<p>Postman sends an HTTP request. FastAPI matches the method and path to one Python function in <code>app/routers/lab.py</code>, checks the key or token, validates the input, reads or writes <code>api_lab.db</code> and returns JSON with a status code.</p>
+<div class="code"><pre>Postman → FastAPI route → auth check → validation → database → JSON response</pre></div>
+<p>GET, POST, PUT, PATCH and DELETE are standard HTTP methods. You pick one in the dropdown beside the URL in Postman. The server decides what each does, using a line above each function:</p>
+<div class="code"><pre>@api.post("/employees", status_code=201, dependencies=[Depends(auth)])
+def create(body: EmployeeIn, ...):</pre></div>
+
+<h2 id="token">Get your token or key</h2>
+<ol><li>Fixed key: add the header <code>X-API-Key: {{ key }}</code>. Nothing to generate.</li>
+<li>Or generate a token: POST <code>/api/lab/token</code> with body <code>{"username":"lab","password":"lab123"}</code>.</li>
+<li>Copy <code>token</code> from the response.</li>
+<li>In your next request open Authorization, choose Bearer Token and paste it.</li>
+<li>To skip copying, add this to the token request’s post-response script, then use <code>{% raw %}{{token}}{% endraw %}</code>:</li></ol>
+<div class="code"><pre>pm.collectionVariables.set("token", pm.response.json().token);</pre></div>
+
+{% for title, intro, items in [
+ ('GET: read data','No key needed. GET never changes data.',[
+  ('All employees','GET /employees','','200, with total, page, limit and data'),
+  ('One employee (path parameter)','GET /employees/1','','200'),
+  ('Search by name (query parameter)','GET /employees?search=ma','','200, matching first or last names'),
+  ('Filter by department','GET /employees?department=IT','','200'),
+  ('Sort by salary','GET /employees?sort=salary&order=desc','','200, highest first'),
+  ('Second page','GET /employees?page=2&limit=2','','200, header X-Total-Count shows the total'),
+  ('Missing id','GET /employees/9999','','404'),
+  ('Bad limit','GET /employees?limit=500','','422')]),
+ ('POST: create data','Needs the key or token. Body tab, raw, JSON.',[
+  ('Create an employee','POST /employees','{"first_name":"Ravi","last_name":"Mehta","email":"ravi@lab.test","department":"QA","salary":55000}','201 and a Location header'),
+  ('Same email again','POST /employees','the same body','409'),
+  ('Missing fields','POST /employees','{"first_name":"Ravi"}','422'),
+  ('No key or token','POST /employees','valid body, no auth header','401'),
+  ('Unknown field','POST /employees','valid body plus "age": 24','422')]),
+ ('PUT: replace a record','Send every field. Needs auth.',[
+  ('Replace employee 1','PUT /employees/1','{"first_name":"Maya","last_name":"Iyer","email":"maya@lab.test","department":"IT","salary":70000}','200'),
+  ('Only one field','PUT /employees/1','{"salary":1}','422'),
+  ('Missing id','PUT /employees/9999','a full body','404')]),
+ ('PATCH: change part of a record','Send only what changes. Needs auth.',[
+  ('Change salary','PATCH /employees/1','{"salary":60000}','200'),
+  ('Change department','PATCH /employees/1','{"department":"HR"}','200'),
+  ('Empty body','PATCH /employees/1','{}','400'),
+  ('Negative salary','PATCH /employees/1','{"salary":-5}','422')]),
+ ('DELETE and reset','Needs auth.',[
+  ('Delete employee 2','DELETE /employees/2','','204, empty body'),
+  ('Delete it again','DELETE /employees/2','','404'),
+  ('Restore sample data','POST /reset','','200')]),
+ ('Users and login','The lab user only gets tokens.',[
+  ('Lab token','POST /token','{"username":"lab","password":"lab123"}','200'),
+  ('Wrong password','POST /token','{"username":"lab","password":"no"}','401')])] %}
+<h2>{{ title }}</h2><p>{{ intro }}</p>
+{% for name, line, body, expect in items %}<details class="card" style="padding:.8rem 1.25rem;margin:.5rem 0"><summary><strong>{{ name }}</strong> <code>{{ line.replace(' /', ' /api/lab/') }}</code></summary>
+{% if body %}<p>Body: <code>{{ body }}</code></p>{% endif %}<p>Expect: {{ expect }}</p>
+<div class="code"><pre>pm.test("{{ name }}", () => pm.response.to.have.status({{ expect[:3] }}));</pre></div></details>{% endfor %}
+{% endfor %}
+<p>The HRM app’s own user (<code>admin</code>) has separate login routes: <code>POST /api/auth/login</code> and <code>/api/auth/logout</code>.</p>
 
 <h2>Field rules</h2>
 <p>Names: 1 to 50 characters. Email: valid and unique. Department: QA, IT, HR, Sales or Finance. Salary: whole number from 0 to 10000000. Extra fields are refused.</p>

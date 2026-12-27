@@ -41,6 +41,60 @@ pm.collectionVariables.set("id", pm.response.json().id);</pre></div>
 {% for a, r, x in [('Read one','GET /employees/{id}','200'),('Search','GET /employees?search=ra','200'),('Filter and sort','GET /employees?department=QA&sort=salary&order=desc','200'),('Paginate','GET /employees?page=2&limit=3','200'),('Replace, all fields','PUT /employees/{id}','200'),('Change one field: {"salary": 60000}','PATCH /employees/{id}','200'),('Delete','DELETE /employees/{id}','204'),('Read it again','GET /employees/{id}','404'),('Restore sample data','POST /reset','200')] %}<tr><td>{{ a }}</td><td><code>{{ r }}</code></td><td>{{ x }}</td></tr>{% endfor %}</table></div>
 <p>PUT, PATCH, DELETE and reset need the same X-API-Key header. GET does not.</p>
 
+<h2 id="behind">What happens behind the scenes</h2>
+<p>Postman sends an HTTP request. FastAPI matches the method and path to one Python function in <code>app/routers/lab.py</code>, checks the key or token, validates the input, reads or writes <code>api_lab.db</code> and returns JSON with a status code.</p>
+<div class="code"><pre>Postman → FastAPI route → auth check → validation → database → JSON response</pre></div>
+<p>GET, POST, PUT, PATCH and DELETE are standard HTTP methods. You pick one in the dropdown beside the URL in Postman. The server decides what each does, using a line above each function:</p>
+<div class="code"><pre>@api.post("/employees", status_code=201, dependencies=[Depends(auth)])
+def create(body: EmployeeIn, ...):</pre></div>
+
+<h2 id="token">Get your token or key</h2>
+<ol><li>Fixed key: add the header <code>X-API-Key: {{ key }}</code>. Nothing to generate.</li>
+<li>Or generate a token: POST <code>/api/lab/token</code> with body <code>{"username":"lab","password":"lab123"}</code>.</li>
+<li>Copy <code>token</code> from the response.</li>
+<li>In your next request open Authorization, choose Bearer Token and paste it.</li>
+<li>To skip copying, add this to the token request’s post-response script, then use <code>{% raw %}{{token}}{% endraw %}</code>:</li></ol>
+<div class="code"><pre>pm.collectionVariables.set("token", pm.response.json().token);</pre></div>
+
+{% for title, intro, items in [
+ ('GET: read data','No key needed. GET never changes data.',[
+  ('All employees','GET /employees','','200, with total, page, limit and data'),
+  ('One employee (path parameter)','GET /employees/1','','200'),
+  ('Search by name (query parameter)','GET /employees?search=ma','','200, matching first or last names'),
+  ('Filter by department','GET /employees?department=IT','','200'),
+  ('Sort by salary','GET /employees?sort=salary&order=desc','','200, highest first'),
+  ('Second page','GET /employees?page=2&limit=2','','200, header X-Total-Count shows the total'),
+  ('Missing id','GET /employees/9999','','404'),
+  ('Bad limit','GET /employees?limit=500','','422')]),
+ ('POST: create data','Needs the key or token. Body tab, raw, JSON.',[
+  ('Create an employee','POST /employees','{"first_name":"Ravi","last_name":"Mehta","email":"ravi@lab.test","department":"QA","salary":55000}','201 and a Location header'),
+  ('Same email again','POST /employees','the same body','409'),
+  ('Missing fields','POST /employees','{"first_name":"Ravi"}','422'),
+  ('No key or token','POST /employees','valid body, no auth header','401'),
+  ('Unknown field','POST /employees','valid body plus "age": 24','422')]),
+ ('PUT: replace a record','Send every field. Needs auth.',[
+  ('Replace employee 1','PUT /employees/1','{"first_name":"Maya","last_name":"Iyer","email":"maya@lab.test","department":"IT","salary":70000}','200'),
+  ('Only one field','PUT /employees/1','{"salary":1}','422'),
+  ('Missing id','PUT /employees/9999','a full body','404')]),
+ ('PATCH: change part of a record','Send only what changes. Needs auth.',[
+  ('Change salary','PATCH /employees/1','{"salary":60000}','200'),
+  ('Change department','PATCH /employees/1','{"department":"HR"}','200'),
+  ('Empty body','PATCH /employees/1','{}','400'),
+  ('Negative salary','PATCH /employees/1','{"salary":-5}','422')]),
+ ('DELETE and reset','Needs auth.',[
+  ('Delete employee 2','DELETE /employees/2','','204, empty body'),
+  ('Delete it again','DELETE /employees/2','','404'),
+  ('Restore sample data','POST /reset','','200')]),
+ ('Users and login','The lab user only gets tokens.',[
+  ('Lab token','POST /token','{"username":"lab","password":"lab123"}','200'),
+  ('Wrong password','POST /token','{"username":"lab","password":"no"}','401')])] %}
+<h2>{{ title }}</h2><p>{{ intro }}</p>
+{% for name, line, body, expect in items %}<details class="card" style="padding:.8rem 1.25rem;margin:.5rem 0"><summary><strong>{{ name }}</strong> <code>{{ line.replace(' /', ' /api/lab/') }}</code></summary>
+{% if body %}<p>Body: <code>{{ body }}</code></p>{% endif %}<p>Expect: {{ expect }}</p>
+<div class="code"><pre>pm.test("{{ name }}", () => pm.response.to.have.status({{ expect[:3] }}));</pre></div></details>{% endfor %}
+{% endfor %}
+<p>The HRM app’s own user (<code>admin</code>) has separate login routes: <code>POST /api/auth/login</code> and <code>/api/auth/logout</code>.</p>
+
 <h2>Field rules</h2>
 <p>Names: 1 to 50 characters. Email: valid and unique. Department: QA, IT, HR, Sales or Finance. Salary: whole number from 0 to 10000000. Extra fields are refused.</p>
 

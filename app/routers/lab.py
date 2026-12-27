@@ -1,4 +1,7 @@
 """API testing lab: its own database (api_lab.db), tokens and routes."""
+import hashlib
+import hmac
+import os
 import secrets
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
@@ -6,11 +9,21 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import create_engine, func, or_, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
+from ..database import DATA
 from .pages import page
 
-engine = create_engine("sqlite:///api_lab.db", connect_args={"check_same_thread": False})
+engine = create_engine(f"sqlite:///{DATA}api_lab.db", connect_args={"check_same_thread": False})
 router = APIRouter()
-tokens: set[str] = set()
+SECRET = (os.getenv("SECRET_KEY") or secrets.token_hex(32)).encode()
+
+
+def sign(value: str) -> str:
+    """Signed tokens need no storage, so any server instance can check them."""
+    return f"{value}.{hmac.new(SECRET, value.encode(), hashlib.sha256).hexdigest()}"
+
+
+def valid(token: str) -> bool:
+    return hmac.compare_digest(token.encode(), sign(token.split(".")[0]).encode())
 API_KEY = "lab-key-123"
 SEED = [("Maya", "Iyer", "QA", 52000), ("Noah", "Kim", "IT", 68000), ("Omar", "Ali", "HR", 47000),
         ("Priya", "Nair", "QA", 61000), ("Liam", "Fox", "Sales", 45000), ("Sara", "Diaz", "IT", 73000)]
@@ -74,7 +87,7 @@ class Credentials(BaseModel):
 
 
 def auth(authorization: str = Header(""), x_api_key: str = Header("")):
-    if x_api_key != API_KEY and authorization.removeprefix("Bearer ") not in tokens:
+    if x_api_key != API_KEY and not valid(authorization.removeprefix("Bearer ")):
         raise HTTPException(401, "Send a Bearer token or X-API-Key")
 
 
@@ -111,9 +124,7 @@ api = APIRouter(prefix="/api/lab", tags=["API lab"])
 def token(body: Credentials):
     if (body.username, body.password) != ("lab", "lab123"):
         raise HTTPException(401, "Wrong username or password")
-    value = secrets.token_hex(16)
-    tokens.add(value)
-    return {"token": value, "type": "Bearer"}
+    return {"token": sign(secrets.token_hex(16)), "type": "Bearer"}
 
 
 @api.get("/employees")
