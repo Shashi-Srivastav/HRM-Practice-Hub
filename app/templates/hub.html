@@ -1,0 +1,82 @@
+{% extends "base.html" %}{% block content %}
+<link rel="stylesheet" href="/static/css/hub.css">
+<div class="hub">
+<aside>
+  {% for key, label in sections.items() %}<a href="/automation/{{ key }}" data-testid="menu-{{ key }}" class="{{ 'on' if key == section }}">{{ label }}</a>{% endfor %}
+  <a href="/logout" data-testid="logout">Log out</a>
+</aside>
+<section>
+<h1 data-testid="page-title">{{ sections[section] }}</h1>
+{% if msg %}<p class="msg" role="status" data-testid="message">{{ msg }}</p>{% endif %}
+
+{% if section == "employees" %}
+<form class="row"><input name="q" value="{{ q }}" placeholder="Name or department" data-testid="search-input"><button data-testid="search-button">Search</button><a href="/automation/employees" data-testid="search-reset">Reset</a></form>
+<h2>{{ 'Edit' if editing else 'Add' }} employee</h2>
+<form method="post" action="/automation/employees" class="grid">
+  <input type="hidden" name="id" value="{{ editing.id if editing else 0 }}">
+  {% for f, label in [('first_name','First name'),('last_name','Last name'),('email','Email'),('job_title','Job title')] %}
+  <label>{{ label }}<input name="{{ f }}" type="{{ 'email' if f == 'email' else 'text' }}" required value="{{ editing[f] if editing }}" data-testid="emp-{{ f }}"></label>{% endfor %}
+  <label>Department<select name="department" data-testid="emp-department">{% for d in ['QA','HR','IT','Sales','Finance'] %}<option {{ 'selected' if editing and editing.department == d }}>{{ d }}</option>{% endfor %}</select></label>
+  <button data-testid="emp-save">Save employee</button>
+</form>
+<div class="scroll"><table id="people" data-testid="employee-table">
+  <thead><tr><th><button type="button" id="sort" data-testid="sort-name">Name ↕</button></th><th>Email</th><th>Department</th><th>Job title</th><th>Actions</th></tr></thead>
+  <tbody>{% for e in employees %}<tr data-testid="employee-row"><td>{{ e.first_name }} {{ e.last_name }}</td><td>{{ e.email }}</td><td>{{ e.department }}</td><td>{{ e.job_title }}</td>
+  <td class="row"><a href="?edit={{ e.id }}" data-testid="edit-{{ e.id }}">Edit</a><form method="post" action="/automation/employees/{{ e.id }}/delete" onsubmit="return confirm('Delete this employee?')"><button data-testid="delete-{{ e.id }}">Delete</button></form></td></tr>
+  {% else %}<tr><td colspan="5">No employees found.</td></tr>{% endfor %}</tbody>
+</table></div>
+
+{% elif section == "leave" %}
+<form method="post" action="/automation/leave" class="grid">
+  <label>Employee<select name="employee_id" required data-testid="leave-employee">{% for id, n in names.items() %}<option value="{{ id }}">{{ n }}</option>{% endfor %}</select></label>
+  <label>Start date<input type="date" name="start_date" required data-testid="leave-start"></label>
+  <label>End date<input type="date" name="end_date" required data-testid="leave-end"></label>
+  <label>Reason<textarea name="reason" required data-testid="leave-reason"></textarea></label>
+  <button data-testid="leave-submit">Request leave</button>
+</form>
+<div class="scroll"><table data-testid="leave-table"><tr><th>Employee</th><th>Dates</th><th>Reason</th><th>Status</th><th>Actions</th></tr>
+{% for l in leaves %}<tr data-testid="leave-row"><td>{{ names.get(l.employee_id) }}</td><td>{{ l.start_date }} to {{ l.end_date }}</td><td>{{ l.reason }}</td><td data-testid="status-{{ l.id }}">{{ l.status }}</td><td class="row">{% for s, t in [('approved','Approve'),('rejected','Reject')] %}<form method="post" action="/automation/leave/{{ l.id }}/{{ s }}"><button data-testid="{{ s }}-{{ l.id }}">{{ t }}</button></form>{% endfor %}</td></tr>{% endfor %}
+</table></div>
+
+{% elif section == "forms" %}
+<form id="demo" class="grid">
+  <label>Text<input name="text" data-testid="text"></label>
+  <label>Password<input type="password" name="password" data-testid="password"></label>
+  <label>Number<input type="number" name="number" data-testid="number"></label>
+  <label>Date<input type="date" name="date" data-testid="date"></label>
+  <label>Text area<textarea name="area" data-testid="textarea"></textarea></label>
+  <label>Dropdown<select name="country" data-testid="dropdown"><option value="">Choose</option><option>India</option><option>Japan</option><option>Philippines</option></select></label>
+  <label>Multi select<select name="skills" multiple data-testid="multiselect"><option>Python</option><option>Java</option><option>SQL</option></select></label>
+  <label>Auto suggest<input name="city" list="cities" data-testid="autosuggest"><datalist id="cities"><option>Ludhiana<option>Delhi<option>Mumbai</datalist></label>
+  <fieldset><legend>Checkboxes</legend>{% for c in ['Reading','Music','Sports'] %}<label><input type="checkbox" name="hobby" value="{{ c }}" data-testid="check-{{ c|lower }}"> {{ c }}</label>{% endfor %}</fieldset>
+  <fieldset><legend>Radio buttons</legend>{% for r in ['Full time','Part time'] %}<label><input type="radio" name="type" value="{{ r }}" data-testid="radio-{{ loop.index }}"> {{ r }}</label>{% endfor %}</fieldset>
+  <label>Slider<input type="range" name="slider" data-testid="slider"></label>
+  <label>File upload<input type="file" name="file" multiple data-testid="upload"></label>
+  <label>Read only<input value="Cannot edit" readonly data-testid="readonly"></label>
+  <label>Disabled<input disabled data-testid="disabled"></label>
+  <button data-testid="form-submit">Submit form</button><button type="reset" data-testid="form-reset">Reset form</button>
+</form>
+<pre id="out" data-testid="form-result"></pre>
+
+{% elif section == "actions" %}
+<div class="row">{% for id, t in [('single','Click'),('double','Double click'),('context','Right click'),('alert','Show alert'),('confirm','Show confirm'),('prompt','Show prompt'),('delay','Show delayed button'),('enable','Enable in 3 seconds'),('toast','Show toast'),('window','Open new window')] %}<button id="{{ id }}" data-testid="btn-{{ id }}">{{ t }}</button>{% endfor %}
+<button id="target" disabled data-testid="btn-target">Disabled button</button></div>
+<div id="later"></div><p id="result" data-testid="action-result">No action yet</p>
+<div class="tip" tabindex="0" data-testid="hover">Hover over me<span data-testid="tooltip">Tooltip text</span></div>
+<p><a href="/" target="_blank" data-testid="new-tab">Open new tab</a> · <a download="sample.txt" href="data:text/plain,Practice%20file" data-testid="download">Download file</a></p>
+
+{% else %}
+<h2>Modal</h2><button id="open" data-testid="modal-open">Open modal</button>
+<dialog id="modal" data-testid="modal"><p>This is a modal.</p><button id="close" data-testid="modal-close">Close</button></dialog>
+<h2>Tabs</h2><div class="row"><button data-tab="Personal details" data-testid="tab-1">Personal</button><button data-tab="Job details" data-testid="tab-2">Job</button></div><p id="panel" data-testid="tab-panel">Personal details</p>
+<h2>Accordion</h2><details data-testid="accordion"><summary>Company policy</summary><p>Hidden policy text.</p></details>
+<h2>Drag and drop</h2><div class="row"><div id="drag" class="box" draggable="true" data-testid="drag">Drag me</div><div id="drop" class="box" data-testid="drop">Drop here</div></div>
+<h2>Dynamic elements</h2><button id="add" data-testid="add-item">Add item</button> <button id="remove" data-testid="remove-item">Remove item</button><ul id="list" data-testid="item-list"></ul>
+<h2>Loading</h2><button id="load" data-testid="load">Load data</button><p id="loaded" data-testid="load-result"></p>
+<h2>Iframe</h2><iframe title="Practice frame" data-testid="iframe" srcdoc="<input placeholder='Inside iframe' data-testid='frame-input'> <button onclick=&quot;this.textContent='Clicked'&quot;>Frame button</button>"></iframe>
+<h2>Shadow DOM</h2><div id="shadow" data-testid="shadow-host"></div>
+<h2>Scrolling</h2><div class="box long" data-testid="scroll-box">{% for i in range(1, 31) %}<p>Row {{ i }}</p>{% endfor %}</div>
+{% endif %}
+</section></div>
+<script src="/static/js/hub.js"></script>
+{% endblock %}
