@@ -3,3 +3,5 @@
 *.db
 __pycache__/
 .secret_key
+reports/
+automation/

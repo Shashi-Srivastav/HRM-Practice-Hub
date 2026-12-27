@@ -14,6 +14,17 @@
 {% endfor %}
 </div>
 {% if result %}<article class="card answer"><span class="pill" data-testid="ai-source">{{ source }}</span><div data-testid="ai-result">{{ result|safe }}</div></article>{% endif %}
+<h2>About this section</h2>
+{% for title, items in [
+ ('What it is', ['Two assistants for a tester: a test case generator and a failure analyzer.']),
+ ('Problem it solves', ['Writing first-draft test cases is slow.', 'Error logs take time to read, especially when you are new.']),
+ ('How it works', ['Your browser sends the text to the Python server.', 'The server checks login, page token and limits, adds instructions and calls Google Gemini.', 'The reply is escaped, formatted and shown. The key stays on the server.', 'Code: app/routers/ai.py and app/templates/ai.html.']),
+ ('How to use it', ['Write one requirement with its expected result, then Generate.', 'Or paste the error message with the failing line, then Analyze.', 'Check every case, replace TODO selectors and run the script yourself.']),
+ ('Limits', ['20 calls in 24 hours, 15 seconds apart, one at a time.', 'Up to 2,000 characters. Repeating an input reuses the saved answer until restart.', 'AI is switched off on the public Vercel site.']),
+ ('Warnings', ['AI can be wrong or invent selectors.', 'Never paste passwords, keys, personal or company data.', 'Never commit .env. Change the key if it is ever exposed.', 'App limits cannot protect a leaked key. Keep billing off for practice.']),
+ ('Do not', ['Do not script repeated requests or share your login.', 'Do not present AI output as your own checked work before checking it.'])] %}
+<details class="card" style="margin:.5rem 0;padding:1rem 1.25rem" {{ 'open' if loop.first }}><summary><strong>{{ title }}</strong></summary><ul>{% for i in items %}<li>{{ i }}</li>{% endfor %}</ul></details>
+{% endfor %}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script>
