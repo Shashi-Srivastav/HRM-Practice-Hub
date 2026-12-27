@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block content %}
+<h1>Log in</h1>
+{% if error %}<p class="error" role="alert" data-testid="login-error">{{ error }}</p>{% endif %}
+<form method="post" action="/login">
+  <label>Username <input name="username" required data-testid="login-username"></label>
+  <label>Password <input name="password" type="password" required data-testid="login-password"></label>
+  <button data-testid="login-submit">Log in</button>
+</form>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block content %}
+<h1 data-testid="dashboard-title">Dashboard</h1>
+<p>Signed in as {{ request.session.user }}. <a href="/logout" data-testid="logout">Log out</a></p>
+<p><a href="/employees" data-testid="link-employees">Employees</a> and <a href="/leave" data-testid="link-leave">leave</a></p>
+<h2 data-testid="employee-count">{{ employees|length }} employees</h2>
+<div class="scroll"><table data-testid="employee-table">
+  <tr><th>Name</th><th>Department</th><th>Job title</th></tr>
+  {% for e in employees %}<tr><td>{{ e.first_name }} {{ e.last_name }}</td><td>{{ e.department }}</td><td>{{ e.job_title }}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}
