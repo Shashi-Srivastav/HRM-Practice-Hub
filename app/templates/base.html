@@ -5,13 +5,13 @@
   <title>HRM Practice Hub</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
-  <link rel="stylesheet" href="/static/css/app.css?v=4">
+  <link rel="stylesheet" href="/static/css/app.css?v=5">
 </head>
 <body>
   <nav>
     <b class="brand">HRM Hub</b>
     {% set path = request.url.path %}
-    {% for url, id, label, match in [('/','home','Home','/'), ('/dashboard' if request.session.user else '/login','hrm','HRM App','/login'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/future','future','Coming Soon','/future')] %}
+    {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/future','future','Coming Soon','/future')] %}
     <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
   </nav>
   <main>{% block content %}{% endblock %}</main>
@@ -24,6 +24,9 @@
         ('Account', [('Log in','/login'),('Log out','/logout'),('Coming soon','/future')])] %}
       <div><h4>{{ title }}</h4>{% for label, url in links %}<a href="{{ url }}">{{ label }}</a>{% endfor %}</div>{% endfor %}
     </div>
+    {% set s = site() %}
+    <div class="bottom" data-testid="credits"><span>Built by {% if s.github %}<a href="{{ s.github }}" target="_blank" rel="noopener">{{ s.name or 'the project owner' }} on GitHub</a>{% else %}{{ s.name or 'the project owner' }}{% endif %}, using Claude by Anthropic. No hand-written code.
+    {% if s.chat %}<a href="{{ s.chat }}" target="_blank" rel="noopener">See the build chat</a>{% endif %}</span></div>
     <div class="bottom"><span>© 2026 HRM Practice Hub. Sample data only.</span><a href="#">Back to top</a></div>
   </footer>
 </body>

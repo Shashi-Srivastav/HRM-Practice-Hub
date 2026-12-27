@@ -1,0 +1,1699 @@
+# HRM Practice Hub: complete project documentation
+
+Version 5, 27 December 2026. This one file describes the idea, design, behaviour, history and full source of the project.
+
+## 0. Instructions for any AI model reading this
+
+1. Treat this file as the source of truth. `docs/BLUEPRINT.md` and `README.md` in the project are older.
+2. The owner is a fresher building a portfolio for test automation job interviews. Explain simply.
+3. Keep the stack, folder structure, names, design tokens and `data-testid` values unless the owner asks to change them.
+4. The owner does not want manual editing. With every change, give a ready-to-paste **PowerShell** script that applies it to the project folder and prints whether it worked.
+5. Give complete files or exact replacements. Say what was tested and what was not.
+6. The owner's project folder is `<your project folder>` (Windows, VS Code, Python 3.14).
+7. Never ask for or print the real API key. `.env` and `*.db` stay out of Git.
+8. Section 12 holds every source file. After changing code, update this document too.
+
+## Contents
+1. Idea and goals · 2. Requests so far · 3. Architecture · 4. Design system · 5. Pages and behaviour · 6. Data · 7. API reference · 8. AI section · 9. Security · 10. Testing and status · 11. Run, rebuild and extend · 12. Source code
+
+## 1. Idea and goals
+
+**Abstract.** HRM Practice Hub is a small web app, inspired by OrangeHRM but with its own design, that is built to be tested. It puts three skills in one demonstrable project: UI automation, API testing and AI-assisted testing.
+
+**Problem.** A fresher needs something concrete to show in an interview, and a stable target to practise on.
+
+**Approach.** One FastAPI application with server-rendered pages, stable test IDs, fake data, an isolated API database and a human-reviewed AI helper.
+
+**Honest interview line.** "It is a practice app I built with AI help. The AI page drafts test cases and analyses failures, and I review the output."
+
+```mermaid
+mindmap
+  root((HRM Practice Hub))
+    UI automation
+      Employees
+      Leave
+      Controls and widgets
+    API testing
+      CRUD
+      Auth
+      Postman assertions
+    AI assisted
+      Test cases
+      Failure analysis
+```
+
+## 2. What the owner asked for, and what was done
+
+| # | Request | Result |
+|---|---|---|
+| 1 | Build the website from a blueprint | Login, layout, database, auth API |
+| 2 | Fix a broken virtual environment | Recreate `.venv`, use `python -m` |
+| 3 | A full OrangeHRM-like UI automation area | Five-section hub with employees, leave and controls |
+| 4 | Apply changes to the local project without manual work | PowerShell `Expand-Archive` commands |
+| 5 | Add AI automation to the header | Test case generator and failure analyzer |
+| 6 | Explain it for interviews | Plain explanation and honest talking points |
+| 7 | Protect the API key and bill, format AI output | Server limits, Markdown rendering |
+| 8 | Best, consistent, modern design | New design system with light and dark themes (owner loved it) |
+| 9 | A big-company style footer and a Postman API section | Multi-column footer, API lab with its own database and collection |
+| 10 | This documentation | This file |
+
+```mermaid
+timeline
+  title Build history
+  Blueprint : Scope and stack chosen
+  v1 : Login and layout
+  UI update : Automation hub
+  AI update : AI tools
+  Secure update : Rate limits
+  v3 : Design system
+  v4 : Footer and API lab
+```
+
+## 3. Architecture
+
+Stack: Python, FastAPI, SQLAlchemy, SQLite, Jinja2, plain CSS and JavaScript, Starlette session cookie, Google Gemini over REST. No front-end build step.
+
+```mermaid
+flowchart LR
+  B[Browser or Playwright] --> P[pages.py and ai.py]
+  M[Postman] --> L[lab.py /api/lab]
+  M --> A[auth.py /api/auth]
+  P --> H[(hrm.db)]
+  A --> H
+  L --> T[(api_lab.db)]
+  P --> J[Jinja templates]
+  P --> G[Gemini API, AI page only]
+```
+
+```mermaid
+sequenceDiagram
+  User->>Server: POST /login
+  Server->>Database: find user, check PBKDF2 hash
+  Server-->>User: session cookie, redirect to /automation/employees
+```
+
+## 4. Design system
+
+Direction: calm, product-grade interface. Soft indigo glow at the top, white cards, violet gradient actions, a sticky blurred header and a multi-column footer. All styles live in `app/static/css/app.css`.
+
+| Token | Light | Dark | Used for |
+|---|---|---|---|
+| `--bg` | #f7f8fc | #0f1120 | page background, inputs |
+| `--card` | #ffffff | #181b2e | cards, header, footer |
+| `--ink` | #171a2b | #eceefa | main text |
+| `--muted` | #5d637e | #a3a8c4 | secondary text |
+| `--line` | #e3e5f0 | #2b2f49 | borders |
+| `--brand` | #5146e5 | #7c72ff | links, gradient start, focus |
+| `--brand2` | #8b3ff0 | #a866ff | gradient end |
+| `--soft` | #efeefd | #26254a | active menu, pills, table head |
+| `--code` | #282c34 | #0a0c16 | code blocks |
+
+- **Type:** Plus Jakarta Sans 400 to 800 (Segoe UI fallback), body 15.5px/1.65; JetBrains Mono for code. h1 is `clamp(1.9rem,4.5vw,3rem)`.
+- **Shape:** cards 18px radius, inputs and buttons 12px, table 14px, pills and header links fully round.
+- **Width:** content max 72rem, centred.
+- **Motion:** cards that are links lift 3px on hover; reduced-motion preference is respected.
+- **Theme:** follows the operating system (`prefers-color-scheme`); there is no toggle.
+- **Responsive:** below 46rem the hub menu stacks above content, header stops being sticky, footer becomes two columns.
+
+### Header
+Gradient "HRM Hub" wordmark on the left, then Home, UI Automation, API Testing, AI Automation, Coming Soon. The current page is a soft violet pill.
+
+### Footer
+Five columns: brand and one-line purpose (double width), Practice, API, Learn, Account. A bottom bar holds "© 2026 HRM Practice Hub. Sample data only." and "Back to top".
+
+### Wireframes
+```text
++--------------------------------------------------------------+
+| HRM Hub        Home  UI  API  AI  Coming Soon       |  sticky header
++--------------------------------------------------------------+
+|  +-----------+  +------------------------------------------+ |
+|  | Employees |  | Page title            [status message]   | |  UI hub
+|  | Leave     |  | search row                               | |
+|  | Forms     |  | add/edit form grid                       | |
+|  | Clicks    |  | table                                    | |
+|  | Widgets   |  |                                          | |
+|  | Log out   |  |                                          | |
+|  +-----------+  +------------------------------------------+ |
++--------------------------------------------------------------+
+| Brand      | Practice | API | Learn | Account                |  footer
++--------------------------------------------------------------+
+
+Home:  centred hero -> three cards (UI, API, AI)
+AI:    title + calls-left pill -> two form cards -> answer card
+API:   centred hero + download -> two info cards -> endpoint table
+```
+
+## 5. Pages and behaviour
+
+| Route | Login | What happens |
+|---|---|---|
+| `/` | no | Hero, demo account `admin` / `admin123`, three cards |
+| `/login` | no | Wrong details show an error with status 401 |
+| `/logout` | no | Clears session, goes to login |
+| `/dashboard`, `/automation`, `/employees` | yes | Redirect to the employees section |
+| `/automation/employees` | yes | Search, add, edit (`?edit=id`), delete with confirm, sort by name; duplicate email is refused |
+| `/automation/leave` | yes | Request, approve, reject; end date cannot precede start |
+| `/automation/forms` | yes | All input types; submit prints JSON on the page, nothing is uploaded |
+| `/automation/actions` | yes | Click, double, right click, alert, confirm, prompt, 3s delayed and enabled buttons, toast, window, tab, hover, download |
+| `/automation/widgets` | yes | Modal, tabs, accordion, drag and drop, dynamic list, 3s loading, iframe, shadow DOM, scroll box |
+| `/ai` | yes | Two AI tools, copy button on code |
+| `/api-testing` | no | Endpoint guide and collection download |
+| `/future` | no | "Not built yet" |
+| `/docs`, `/redoc` | no | Generated API documentation |
+
+Version 5: the HRM App header link is removed. Employees and Leave have a "Load sample" button (6 employees, 5 leave requests, duplicates skipped). The add form has an optional custom department. The footer credits the owner and Claude, with GitHub and build-chat links read from `app/site.json` (keys name, github, chat).
+
+## 6. Data
+
+```mermaid
+erDiagram
+  EMPLOYEES ||--o{ LEAVE_REQUESTS : has
+  USERS { int id string username string password_hash string role }
+  EMPLOYEES { int id string first_name string last_name string email string department string job_title }
+  LEAVE_REQUESTS { int id int employee_id date start_date date end_date string reason string status }
+  AI_CALLS { int id float at }
+  STAFF { int id string first_name string last_name string email string department int salary }
+```
+
+`hrm.db` holds users, employees (5 seeded), leave requests and AI call times. `api_lab.db` holds only `staff` (6 seeded). Both are created automatically. Deleting an employee also deletes their leave.
+
+## 7. API reference
+
+Lab base: `http://127.0.0.1:8000/api/lab`. Get a token with `POST /token` and body `{"username":"lab","password":"lab123"}`. Writes need `Authorization: Bearer <token>` or `X-API-Key: lab-key-123`. Reads are public. These are practice credentials.
+
+| Method | Path | Success | Errors |
+|---|---|---|---|
+| POST | `/token` | 200 | 401, 422 |
+| GET | `/employees` | 200 | 422 |
+| GET | `/employees/{id}` | 200 | 404 |
+| POST | `/employees` | 201 + Location | 401, 409, 422 |
+| PUT | `/employees/{id}` | 200 | 401, 404, 409, 422 |
+| PATCH | `/employees/{id}` | 200 | 400, 401, 404, 409, 422 |
+| DELETE | `/employees/{id}` | 204 | 401, 404 |
+| POST | `/reset` | 200 | 401 |
+
+List parameters: `search`, `department`, `sort` (id, first_name, salary), `order` (asc, desc), `page` (from 1), `limit` (1 to 50). The total is in the body and in `X-Total-Count`. Body fields: first_name, last_name, email, department (QA, IT, HR, Sales, Finance), salary (0 to 10000000). Unknown fields are rejected.
+
+Separate HRM auth: `POST /api/auth/login` and `POST /api/auth/logout` (204), using the HRM user.
+
+The Postman collection has 12 ordered requests: token, reset, filtered list, create, duplicate, get, PUT, PATCH, invalid, no auth, delete, get deleted. Running it resets lab data.
+
+## 8. AI section
+
+Model `gemini-3.5-flash-lite` (override with `GEMINI_MODEL` in `.env`). Key: `GEMINI_API_KEY` in `.env`. Output is a draft for a person to check; the app does not run generated scripts. Without a key, a message says so and no call is made.
+
+```mermaid
+flowchart TD
+  S[Submit] --> V{Logged in, token valid, 1-2000 chars?}
+  V -- no --> R[Redirect]
+  V -- yes --> K{Key set?}
+  K -- no --> N[Explain how to add it]
+  K -- yes --> C{Cached?}
+  C -- yes --> D[Show saved answer]
+  C -- no --> L{Free lock, under 20 per 24h, 15s gap?}
+  L -- no --> W[Show reason]
+  L -- yes --> G[Record call, ask Gemini] --> H[Escape, then format Markdown]
+```
+
+## 9. Security and limits
+
+- Passwords are salted PBKDF2 hashes. Session cookie is `SameSite=strict`.
+- The AI form has a page token. Limits are enforced on the server and survive restarts.
+- AI output and input are HTML-escaped before formatting.
+- The app limits cannot protect a leaked key; keep billing off for practice.
+- Not production ready: demo passwords, in-memory API tokens and cache, no login rate limit, HRM forms rely on the SameSite cookie, the app assumes one server process.
+- A random session secret is made at each start unless the `SECRET_KEY` environment variable is set, so a restart or reload logs you out. The app does not load `SECRET_KEY` from `.env`.
+
+## 10. Testing and status
+
+| Area | Checked | Not checked |
+|---|---|---|
+| Pages, login, employee and leave actions | automated requests | manual browser clicks of every widget |
+| AI limits and formatting | fake AI reply | a real Gemini call by the assistant |
+| API lab | Newman: 12 requests, 29 assertions, 0 failures | Postman desktop app |
+| Design | owner liked v3 | assistant has not viewed it in a browser |
+
+**Not built yet (roadmap, from the blueprint):** Playwright UI tests with Page Object Model, pytest API tests, GitHub Actions, README screenshots, online deployment, Coming Soon content, HRM employee and leave REST API. Building the Playwright tests is the most useful next step for interviews.
+
+## 11. Run, rebuild and extend
+
+```powershell
+cd "<your project folder>"
+python -m venv .venv          # first time only
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
+```
+
+Open http://127.0.0.1:8000. Do not move a `.venv`; delete and recreate it.
+
+**Rebuild from this file:** create each file in section 12 at its path, then add empty `app/__init__.py` and `app/routers/__init__.py`, and run the commands above.
+
+**Add a section:** add a router (include it in `main.py`), a template extending `base.html`, a header entry and a footer link, reuse the classes `.hero`, `.cards`, `.card`, `.pill`, `.scroll`, give each control a `data-testid`, then update this file.
+
+### Code size by type (lines)
+
+```mermaid
+pie showData
+  "Python" : 636
+  "HTML" : 187
+  "CSS" : 62
+  "JavaScript" : 44
+  "JSON" : 372
+```
+
+### Test ID patterns in the templates
+
+Values with `{{ }}` are filled in per row or item.
+
+`accordion`, `action-result`, `add-item`, `ai-left`, `ai-result`, `ai-source`, `ai-title`, `ai-{{ id }}-input`, `ai-{{ id }}-run`, `api-title`, `autosuggest`, `btn-target`, `btn-{{ id }}`, `check-{{ c|lower }}`, `credits`, `date`, `delayed`, `delete-{{ e.id }}`, `disabled`, `download`, `download-collection`, `drag`, `drop`, `dropdown`, `edit-{{ e.id }}`, `emp-custom-department`, `emp-department`, `emp-save`, `emp-{{ f }}`, `employee-row`, `employee-table`, `form-reset`, `form-result`, `form-submit`, `home-login`, `hover`, `iframe`, `item-list`, `leave-employee`, `leave-end`, `leave-reason`, `leave-row`, `leave-start`, `leave-submit`, `leave-table`, `load`, `load-result`, `load-sample-employees`, `load-sample-leave`, `login-error`, `login-password`, `login-submit`, `login-username`, `logout`, `menu-{{ key }}`, `message`, `modal`, `modal-close`, `modal-open`, `multiselect`, `nav-{{ id }}`, `new-tab`, `number`, `page-title`, `password`, `radio-{{ loop.index }}`, `readonly`, `remove-item`, `scroll-box`, `search-button`, `search-input`, `search-reset`, `shadow-host`, `shadow-input`, `slider`, `sort-name`, `status-{{ l.id }}`, `tab-1`, `tab-2`, `tab-panel`, `text`, `textarea`, `tooltip`, `upload`, `{{ s }}-{{ l.id }}`
+
+## 12. Source code
+
+### FILE: requirements.txt
+
+~~~~
+fastapi
+uvicorn[standard]
+sqlalchemy
+jinja2
+python-multipart
+itsdangerous
+~~~~
+
+### FILE: .gitignore
+
+~~~~
+.venv/
+__pycache__/
+*.db
+.env
+~~~~
+
+### FILE: .env.example
+
+~~~~
+SECRET_KEY=change-me
+~~~~
+
+### FILE: app/main.py
+
+~~~~
+import os
+import secrets
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
+from .routers import ai, auth, lab, pages
+from .seed import seed
+
+seed()
+app = FastAPI(title="HRM Practice Hub")
+app.add_middleware(SessionMiddleware, secret_key=os.getenv("SECRET_KEY") or secrets.token_hex(32), same_site="strict")
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
+app.include_router(lab.router)
+app.include_router(auth.router)
+app.include_router(pages.router)
+app.include_router(ai.router)
+~~~~
+
+### FILE: app/database.py
+
+~~~~
+from sqlalchemy import create_engine
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
+
+engine = create_engine("sqlite:///hrm.db", connect_args={"check_same_thread": False})
+SessionLocal = sessionmaker(bind=engine)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def get_db():
+    with SessionLocal() as db:
+        yield db
+~~~~
+
+### FILE: app/models.py
+
+~~~~
+from datetime import date
+from sqlalchemy import ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column
+from .database import Base
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(unique=True)
+    password_hash: Mapped[str]
+    role: Mapped[str] = mapped_column(default="admin")
+
+
+class Employee(Base):
+    __tablename__ = "employees"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    first_name: Mapped[str]
+    last_name: Mapped[str]
+    email: Mapped[str] = mapped_column(unique=True)
+    department: Mapped[str]
+    job_title: Mapped[str]
+
+
+class LeaveRequest(Base):
+    __tablename__ = "leave_requests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id"))
+    start_date: Mapped[date]
+    end_date: Mapped[date]
+    reason: Mapped[str]
+    status: Mapped[str] = mapped_column(default="pending")
+~~~~
+
+### FILE: app/auth.py
+
+~~~~
+import hashlib, hmac, os, secrets
+
+tokens: dict[str, str] = {}  # API tokens, cleared when the server restarts
+
+
+def hash_password(password: str, salt: bytes | None = None) -> str:
+    salt = salt or os.urandom(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 100_000)
+    return salt.hex() + ":" + digest.hex()
+
+
+def check_password(password: str, stored: str) -> bool:
+    salt = bytes.fromhex(stored.split(":")[0])
+    return hmac.compare_digest(hash_password(password, salt), stored)
+
+
+def new_token(username: str) -> str:
+    token = secrets.token_hex(16)
+    tokens[token] = username
+    return token
+~~~~
+
+### FILE: app/seed.py
+
+~~~~
+from .auth import hash_password
+from .database import Base, SessionLocal, engine
+from .models import Employee, User
+
+PEOPLE = [("Asha", "Rao", "QA", "Tester"), ("Ben", "Cole", "HR", "Recruiter"),
+          ("Chen", "Li", "IT", "Developer"), ("Dina", "Shah", "Sales", "Executive"),
+          ("Evan", "Moss", "Finance", "Analyst")]
+
+
+def seed():
+    Base.metadata.create_all(engine)
+    with SessionLocal() as db:
+        if db.query(User).first():
+            return
+        db.add(User(username="admin", password_hash=hash_password("admin123")))
+        for first, last, dept, title in PEOPLE:
+            db.add(Employee(first_name=first, last_name=last, department=dept,
+                            job_title=title, email=f"{first.lower()}@example.com"))
+        db.commit()
+~~~~
+
+### FILE: app/routers/pages.py
+
+~~~~
+import json
+from datetime import date
+from pathlib import Path
+from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import RedirectResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+from ..auth import check_password
+from ..database import get_db
+from ..models import Employee, LeaveRequest, User
+
+router = APIRouter(include_in_schema=False)
+templates = Jinja2Templates(directory="app/templates")
+
+
+def site():
+    """Owner details for the footer. Only https links are shown."""
+    try:
+        data = json.loads(Path("app/site.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        data = {}
+    return {k: v if k == "name" or str(v).startswith("https://") else "" for k, v in data.items()}
+
+
+templates.env.globals["site"] = site
+
+SAMPLE_PEOPLE = [("Aarav", "Sharma", "QA", "Test Engineer"), ("Meera", "Kapoor", "HR", "HR Executive"),
+                 ("Kabir", "Singh", "IT", "Developer"), ("Isha", "Verma", "Sales", "Sales Lead"),
+                 ("Rohan", "Das", "Finance", "Accountant"), ("Nisha", "Paul", "QA", "SDET")]
+
+SECTIONS = {"employees": "Employees", "leave": "Leave", "forms": "Form controls",
+            "actions": "Clicks and alerts", "widgets": "Advanced widgets"}
+
+
+def page(request, name, status=200, **data):
+    return templates.TemplateResponse(request, name, data, status_code=status)
+
+
+def go(url):
+    return RedirectResponse(url, 303)
+
+
+@router.get("/")
+def home(request: Request):
+    return page(request, "home.html")
+
+
+@router.get("/login")
+def login_form(request: Request):
+    return page(request, "login.html")
+
+
+@router.post("/login")
+def login(request: Request, username: str = Form(""), password: str = Form(""),
+          db: Session = Depends(get_db)):
+    user = db.query(User).filter_by(username=username).first()
+    if not user or not check_password(password, user.password_hash):
+        return page(request, "login.html", 401, error="Wrong username or password.")
+    request.session["user"] = user.username
+    return go("/automation/employees")
+
+
+@router.get("/logout")
+def logout(request: Request):
+    request.session.clear()
+    return go("/login")
+
+
+@router.get("/dashboard")
+@router.get("/automation")
+@router.get("/employees")
+def shortcut():
+    return go("/automation/employees")
+
+
+@router.get("/leave")
+def leave_shortcut():
+    return go("/automation/leave")
+
+
+@router.get("/automation/{section}")
+def hub(request: Request, section: str, q: str = "", edit: int = 0, msg: str = "",
+        db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    if section not in SECTIONS:
+        return go("/automation/employees")
+    people = db.query(Employee).all()
+    shown = [e for e in people
+             if q.lower() in f"{e.first_name} {e.last_name} {e.department}".lower()]
+    return page(request, "hub.html", section=section, sections=SECTIONS, q=q, msg=msg,
+                employees=shown, names={e.id: f"{e.first_name} {e.last_name}" for e in people},
+                editing=db.get(Employee, edit) if edit else None,
+                leaves=db.query(LeaveRequest).all())
+
+
+@router.post("/automation/employees")
+def save_employee(request: Request, id: int = Form(0), first_name: str = Form(...),
+                  last_name: str = Form(...), email: str = Form(...),
+                  department: str = Form(...), job_title: str = Form(...),
+                  custom_department: str = Form(""),
+                  db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    other = db.query(Employee).filter_by(email=email).first()
+    if other and other.id != id:
+        return go("/automation/employees?msg=Email already exists")
+    e = db.get(Employee, id) if id else Employee()
+    if not e:
+        return go("/automation/employees?msg=Employee not found")
+    e.first_name, e.last_name, e.email = first_name, last_name, email
+    e.department, e.job_title = custom_department.strip() or department, job_title
+    db.add(e)
+    db.commit()
+    return go("/automation/employees?msg=Employee saved")
+
+
+def add_sample_people(db: Session) -> int:
+    added = 0
+    for first, last, dept, title in SAMPLE_PEOPLE:
+        email = f"{first}.{last}@sample.test".lower()
+        if not db.query(Employee).filter_by(email=email).first():
+            db.add(Employee(first_name=first, last_name=last, email=email,
+                            department=dept, job_title=title))
+            added += 1
+    db.commit()
+    return added
+
+
+@router.post("/automation/employees/sample")
+def sample_employees(request: Request, db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    return go(f"/automation/employees?msg={add_sample_people(db)} sample employees added")
+
+
+@router.post("/automation/leave/sample")
+def sample_leave(request: Request, db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    if not db.query(Employee).first():
+        add_sample_people(db)
+    people = db.query(Employee).limit(5).all()
+    reasons = ["Family function", "Medical appointment", "Vacation", "Exam", "Personal work"]
+    for i, (person, reason) in enumerate(zip(people, reasons)):
+        if not db.query(LeaveRequest).filter_by(employee_id=person.id, reason=reason).first():
+            db.add(LeaveRequest(employee_id=person.id, reason=reason,
+                                start_date=date(2027, 1, 4 + i), end_date=date(2027, 1, 5 + i)))
+    db.commit()
+    return go("/automation/leave?msg=Sample leave requests loaded")
+
+
+@router.post("/automation/employees/{emp_id}/delete")
+def delete_employee(request: Request, emp_id: int, db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    db.query(LeaveRequest).filter_by(employee_id=emp_id).delete()
+    db.query(Employee).filter_by(id=emp_id).delete()
+    db.commit()
+    return go("/automation/employees?msg=Employee deleted")
+
+
+@router.post("/automation/leave")
+def add_leave(request: Request, employee_id: int = Form(...), start_date: date = Form(...),
+              end_date: date = Form(...), reason: str = Form(...),
+              db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    if end_date < start_date:
+        return go("/automation/leave?msg=End date is before start date")
+    db.add(LeaveRequest(employee_id=employee_id, start_date=start_date,
+                        end_date=end_date, reason=reason))
+    db.commit()
+    return go("/automation/leave?msg=Leave requested")
+
+
+@router.post("/automation/leave/{leave_id}/{status}")
+def set_leave(request: Request, leave_id: int, status: str, db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    item = db.get(LeaveRequest, leave_id)
+    if item and status in ("approved", "rejected"):
+        item.status = status
+        db.commit()
+    return go("/automation/leave?msg=Leave updated")
+
+
+@router.get("/future")
+def soon(request: Request):
+    return page(request, "soon.html")
+~~~~
+
+### FILE: app/routers/auth.py
+
+~~~~
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+from ..auth import check_password, new_token, tokens
+from ..database import get_db
+from ..models import User
+
+router = APIRouter(prefix="/api/auth", tags=["auth"])
+bearer = HTTPBearer(auto_error=False)
+
+
+class Login(BaseModel):
+    username: str
+    password: str
+
+
+def require_token(cred: HTTPAuthorizationCredentials | None = Depends(bearer)) -> str:
+    if not cred or cred.credentials not in tokens:
+        raise HTTPException(401, "Not logged in")
+    return cred.credentials
+
+
+@router.post("/login")
+def login(body: Login, db: Session = Depends(get_db)):
+    user = db.query(User).filter_by(username=body.username).first()
+    if not user or not check_password(body.password, user.password_hash):
+        raise HTTPException(401, "Wrong username or password")
+    return {"token": new_token(user.username)}
+
+
+@router.post("/logout", status_code=204)
+def logout(token: str = Depends(require_token)):
+    tokens.pop(token, None)
+~~~~
+
+### FILE: app/routers/ai.py
+
+~~~~
+import html, json, os, re, secrets, threading, time, urllib.request
+
+from dotenv import dotenv_values
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import RedirectResponse
+from sqlalchemy.orm import Mapped, mapped_column
+
+from ..database import Base, SessionLocal, engine
+from .pages import page
+
+router = APIRouter(include_in_schema=False)
+COOLDOWN, DAILY_LIMIT, MAX_INPUT = 15, 20, 2000
+lock = threading.Lock()  # one AI request at a time (single server process)
+cache: dict[str, str] = {}
+
+
+class AiCall(Base):
+    __tablename__ = "ai_calls"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[float]
+
+
+Base.metadata.create_all(engine)
+
+PROMPTS = {
+    "tests": "You are a QA engineer. For the requirement below, give short headed lists of "
+             "positive, negative and edge cases, then one Python Playwright pytest script. "
+             "Mark unknown selectors TODO. Use Markdown without tables.\n\n",
+    "failure": "You are a QA engineer. For this test failure give short headed sections: likely "
+               "cause, how to confirm, fix, bug report. Use Markdown without tables.\n\n",
+}
+
+
+def to_html(text: str) -> str:
+    """Escape everything first, then add a small set of Markdown formatting."""
+    out, tag = [], None
+
+    def close():
+        nonlocal tag
+        if tag:
+            out.append(f"</{tag}>")
+            tag = None
+
+    for i, part in enumerate(re.split(r"```([\w-]*)[^\n]*\n?", text)):
+        if i % 4 == 1:
+            lang = part or "code"
+        elif i % 4 == 2:
+            close()
+            out.append(f'<div class="code"><header>{lang}<button type="button" class="copy">Copy</button></header>'
+                       f'<pre><code class="language-{lang}">{html.escape(part)}</code></pre></div>')
+        elif i % 4 == 0:
+            for line in html.escape(part).splitlines():
+                line = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", line.strip())
+                line = re.sub(r"`([^`]+)`", r"<code>\1</code>", line)
+                if not line or line == "---":
+                    continue
+                item = re.match(r"(?:[-*]|(\d+)\.)\s+(.*)", line)
+                if item:
+                    kind = "ol" if item[1] else "ul"
+                    if tag != kind:
+                        close()
+                        tag = kind
+                        out.append(f'<ol start="{item[1]}">' if item[1] else "<ul>")
+                    out.append(f"<li>{item[2]}</li>")
+                else:
+                    close()
+                    out.append(f"<h3>{line.lstrip('# ')}</h3>" if line.startswith("#") else f"<p>{line}</p>")
+    close()
+    return "".join(out)
+
+
+def usage() -> list[float]:
+    with SessionLocal() as db:
+        return [c.at for c in db.query(AiCall).filter(AiCall.at > time.time() - 86400)]
+
+
+def ask_ai(prompt: str, key: str, model: str) -> str:
+    request = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        data=json.dumps({"contents": [{"parts": [{"text": prompt}]}],
+                         "generationConfig": {"maxOutputTokens": 4096}}).encode(),
+        headers={"Content-Type": "application/json", "x-goog-api-key": key},
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        parts = json.load(response)["candidates"][0]["content"]["parts"]
+    return "".join(p.get("text", "") for p in parts)
+
+
+def generate(prompt: str) -> tuple[str, str]:
+    env = {**os.environ, **dotenv_values(".env")}
+    if not env.get("GEMINI_API_KEY"):
+        return "No API key yet", "Add `GEMINI_API_KEY` to your `.env` file. No AI call was made."
+    if prompt in cache:
+        return "Saved answer, no new API call", cache[prompt]
+    if not lock.acquire(blocking=False):
+        return "Please wait", "Another request is still running."
+    try:
+        calls = usage()
+        if len(calls) >= DAILY_LIMIT:
+            return "Daily limit reached", f"{DAILY_LIMIT} calls used in the last 24 hours."
+        if calls and time.time() - max(calls) < COOLDOWN:
+            return "Too fast", f"Wait {COOLDOWN} seconds between calls."
+        with SessionLocal() as db:  # count before calling, so failures count too
+            db.add(AiCall(at=time.time()))
+            db.commit()
+        cache[prompt] = ask_ai(prompt, env["GEMINI_API_KEY"],
+                               env.get("GEMINI_MODEL", "gemini-3.5-flash-lite"))
+        return "AI draft, review before use", cache[prompt]
+    except Exception as error:
+        code = getattr(error, "code", type(error).__name__)
+        return "Request failed", f"Gemini did not answer (error {code}). No automatic retry."
+    finally:
+        lock.release()
+
+
+def view(request: Request, **data):
+    token = request.session.setdefault("csrf", secrets.token_hex(16))
+    return page(request, "ai.html", csrf=token, left=max(DAILY_LIMIT - len(usage()), 0),
+                limit=DAILY_LIMIT, max_input=MAX_INPUT, **data)
+
+
+@router.get("/ai")
+def ai_page(request: Request):
+    if "user" not in request.session:
+        return RedirectResponse("/login", 303)
+    return view(request)
+
+
+@router.post("/ai")
+def ai_run(request: Request, tool: str = Form(""), text: str = Form(""), csrf: str = Form("")):
+    if "user" not in request.session:
+        return RedirectResponse("/login", 303)
+    token = request.session.get("csrf")
+    if not token or csrf != token or tool not in PROMPTS or not text.strip() or len(text) > MAX_INPUT:
+        return RedirectResponse("/ai", 303)
+    source, answer = generate(PROMPTS[tool] + text.strip())
+    return view(request, tool=tool, text=text, source=source, result=to_html(answer))
+~~~~
+
+### FILE: app/routers/lab.py
+
+~~~~
+"""API testing lab: its own database (api_lab.db), tokens and routes."""
+import secrets
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import create_engine, func, or_, select
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
+
+from .pages import page
+
+engine = create_engine("sqlite:///api_lab.db", connect_args={"check_same_thread": False})
+router = APIRouter()
+tokens: set[str] = set()
+API_KEY = "lab-key-123"
+SEED = [("Maya", "Iyer", "QA", 52000), ("Noah", "Kim", "IT", 68000), ("Omar", "Ali", "HR", 47000),
+        ("Priya", "Nair", "QA", 61000), ("Liam", "Fox", "Sales", 45000), ("Sara", "Diaz", "IT", 73000)]
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Staff(Base):
+    __tablename__ = "staff"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    first_name: Mapped[str]
+    last_name: Mapped[str]
+    email: Mapped[str] = mapped_column(unique=True)
+    department: Mapped[str]
+    salary: Mapped[int]
+
+
+def reset_data():
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add_all(Staff(first_name=f, last_name=l, department=d, salary=s,
+                         email=f"{f.lower()}@lab.test") for f, l, d, s in SEED)
+        db.commit()
+
+
+Base.metadata.create_all(engine)
+with Session(engine) as _db:
+    empty = not _db.scalar(select(func.count(Staff.id)))
+if empty:
+    reset_data()
+
+
+def db_session():
+    with Session(engine) as db:
+        yield db
+
+
+class EmployeeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    first_name: str = Field(min_length=1, max_length=50)
+    last_name: str = Field(min_length=1, max_length=50)
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=100)
+    department: str = Field(pattern="^(QA|IT|HR|Sales|Finance)$")
+    salary: int = Field(ge=0, le=10_000_000)
+
+
+class EmployeePatch(EmployeeIn):
+    first_name: str = Field(None, min_length=1, max_length=50)
+    last_name: str = Field(None, min_length=1, max_length=50)
+    email: str = Field(None, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=100)
+    department: str = Field(None, pattern="^(QA|IT|HR|Sales|Finance)$")
+    salary: int = Field(None, ge=0, le=10_000_000)
+
+
+class Credentials(BaseModel):
+    username: str
+    password: str
+
+
+def auth(authorization: str = Header(""), x_api_key: str = Header("")):
+    if x_api_key != API_KEY and authorization.removeprefix("Bearer ") not in tokens:
+        raise HTTPException(401, "Send a Bearer token or X-API-Key")
+
+
+def find(emp_id: int, db: Session = Depends(db_session)) -> Staff:
+    item = db.get(Staff, emp_id)
+    if not item:
+        raise HTTPException(404, "Employee not found")
+    return item
+
+
+def out(e: Staff):
+    return {c.name: getattr(e, c.name) for c in Staff.__table__.columns}
+
+
+def save(db: Session, item: Staff, data: dict):
+    if "email" in data and db.scalar(select(Staff).where(Staff.email == data["email"], Staff.id != (item.id or 0))):
+        raise HTTPException(409, "Email already exists")
+    for key, value in data.items():
+        setattr(item, key, value)
+    item = db.merge(item)
+    db.commit()
+    return out(item)
+
+
+@router.get("/api-testing", include_in_schema=False)
+def lab_page(request: Request):
+    return page(request, "api.html", key=API_KEY)
+
+
+api = APIRouter(prefix="/api/lab", tags=["API lab"])
+
+
+@api.post("/token")
+def token(body: Credentials):
+    if (body.username, body.password) != ("lab", "lab123"):
+        raise HTTPException(401, "Wrong username or password")
+    value = secrets.token_hex(16)
+    tokens.add(value)
+    return {"token": value, "type": "Bearer"}
+
+
+@api.get("/employees")
+def list_employees(response: Response, search: str = "", department: str = "",
+                   sort: str = Query("id", pattern="^(id|first_name|salary)$"),
+                   order: str = Query("asc", pattern="^(asc|desc)$"),
+                   page_no: int = Query(1, alias="page", ge=1),
+                   limit: int = Query(10, ge=1, le=50), db: Session = Depends(db_session)):
+    q = select(Staff)
+    if search:
+        q = q.where(or_(Staff.first_name.icontains(search), Staff.last_name.icontains(search)))
+    if department:
+        q = q.where(Staff.department == department)
+    total = db.scalar(select(func.count()).select_from(q.subquery()))
+    column = getattr(Staff, sort)
+    q = q.order_by(column.desc() if order == "desc" else column).offset((page_no - 1) * limit).limit(limit)
+    response.headers["X-Total-Count"] = str(total)
+    return {"total": total, "page": page_no, "limit": limit, "data": [out(e) for e in db.scalars(q)]}
+
+
+@api.get("/employees/{emp_id}")
+def get_employee(item: Staff = Depends(find)):
+    return out(item)
+
+
+@api.post("/employees", status_code=201, dependencies=[Depends(auth)])
+def create(body: EmployeeIn, response: Response, db: Session = Depends(db_session)):
+    result = save(db, Staff(), body.model_dump())
+    response.headers["Location"] = f"/api/lab/employees/{result['id']}"
+    return result
+
+
+@api.put("/employees/{emp_id}", dependencies=[Depends(auth)])
+def replace(body: EmployeeIn, item: Staff = Depends(find), db: Session = Depends(db_session)):
+    return save(db, item, body.model_dump())
+
+
+@api.patch("/employees/{emp_id}", dependencies=[Depends(auth)])
+def update(body: EmployeePatch, item: Staff = Depends(find), db: Session = Depends(db_session)):
+    data = body.model_dump(exclude_unset=True)
+    if not data:
+        raise HTTPException(400, "Nothing to update")
+    return save(db, item, data)
+
+
+@api.delete("/employees/{emp_id}", status_code=204, dependencies=[Depends(auth)])
+def delete(item: Staff = Depends(find), db: Session = Depends(db_session)):
+    db.delete(db.merge(item))
+    db.commit()
+
+
+@api.post("/reset", dependencies=[Depends(auth)])
+def reset():
+    reset_data()
+    return {"message": "Data reset", "count": len(SEED)}
+
+
+router.include_router(api)
+~~~~
+
+### FILE: app/templates/base.html
+
+~~~~
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HRM Practice Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
+  <link rel="stylesheet" href="/static/css/app.css?v=5">
+</head>
+<body>
+  <nav>
+    <b class="brand">HRM Hub</b>
+    {% set path = request.url.path %}
+    {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/future','future','Coming Soon','/future')] %}
+    <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
+  </nav>
+  <main>{% block content %}{% endblock %}</main>
+  <footer>
+    <div class="cols">
+      <div><b class="brand">HRM Hub</b><p>A practice app for UI, API and AI-assisted testing.</p></div>
+      {% for title, links in [('Practice', [('UI automation','/automation'),('API testing','/api-testing'),('AI automation','/ai')]),
+        ('API', [('Swagger docs','/docs'),('API reference','/redoc'),('Postman collection','/static/postman/hrm-api-lab.json')]),
+        ('Learn', [('Playwright','https://playwright.dev/python/'),('Postman docs','https://learning.postman.com/'),('FastAPI','https://fastapi.tiangolo.com/'),('Gemini API','https://ai.google.dev/')]),
+        ('Account', [('Log in','/login'),('Log out','/logout'),('Coming soon','/future')])] %}
+      <div><h4>{{ title }}</h4>{% for label, url in links %}<a href="{{ url }}">{{ label }}</a>{% endfor %}</div>{% endfor %}
+    </div>
+    {% set s = site() %}
+    <div class="bottom" data-testid="credits"><span>Built by {% if s.github %}<a href="{{ s.github }}" target="_blank" rel="noopener">{{ s.name or 'the project owner' }} on GitHub</a>{% else %}{{ s.name or 'the project owner' }}{% endif %}, using Claude by Anthropic. No hand-written code.
+    {% if s.chat %}<a href="{{ s.chat }}" target="_blank" rel="noopener">See the build chat</a>{% endif %}</span></div>
+    <div class="bottom"><span>© 2026 HRM Practice Hub. Sample data only.</span><a href="#">Back to top</a></div>
+  </footer>
+</body>
+</html>
+~~~~
+
+### FILE: app/templates/home.html
+
+~~~~
+{% extends "base.html" %}{% block content %}
+<div class="hero"><h1>A practice HR app, built to be tested</h1>
+<p>UI automation, API testing and AI-assisted testing in one project.</p>
+<a class="button" href="/login" data-testid="home-login">Log in</a>
+<p>Demo account: <code>admin</code> / <code>admin123</code></p></div>
+<div class="cards">
+  <a class="card" href="/automation"><h2>UI automation</h2><p>Forms, tables, popups, frames and drag and drop.</p></a>
+  <a class="card" href="/api-testing"><h2>API testing</h2><p>CRUD, auth and Postman assertions.</p></a>
+  <a class="card" href="/ai"><h2>AI automation</h2><p>Draft test cases and investigate failures.</p></a>
+</div>
+{% endblock %}
+~~~~
+
+### FILE: app/templates/login.html
+
+~~~~
+{% extends "base.html" %}{% block content %}
+<h1>Log in</h1>
+{% if error %}<p class="error" role="alert" data-testid="login-error">{{ error }}</p>{% endif %}
+<form method="post" action="/login">
+  <label>Username <input name="username" required data-testid="login-username"></label>
+  <label>Password <input name="password" type="password" required data-testid="login-password"></label>
+  <button data-testid="login-submit">Log in</button>
+</form>
+{% endblock %}
+~~~~
+
+### FILE: app/templates/soon.html
+
+~~~~
+{% extends "base.html" %}{% block content %}
+<h1>Not built yet</h1><p>This page is coming in a later step.</p>
+{% endblock %}
+~~~~
+
+### FILE: app/templates/hub.html
+
+~~~~
+{% extends "base.html" %}{% block content %}
+<link rel="stylesheet" href="/static/css/hub.css">
+<div class="hub">
+<aside>
+  {% for key, label in sections.items() %}<a href="/automation/{{ key }}" data-testid="menu-{{ key }}" class="{{ 'on' if key == section }}">{{ label }}</a>{% endfor %}
+  <a href="/logout" data-testid="logout">Log out</a>
+</aside>
+<section>
+<h1 data-testid="page-title">{{ sections[section] }}</h1>
+{% if msg %}<p class="msg" role="status" data-testid="message">{{ msg }}</p>{% endif %}
+
+{% if section == "employees" %}
+<form class="row"><input name="q" value="{{ q }}" placeholder="Name or department" data-testid="search-input"><button data-testid="search-button">Search</button><a href="/automation/employees" data-testid="search-reset">Reset</a></form>
+<form method="post" action="/automation/employees/sample"><button data-testid="load-sample-employees">Load sample employees</button></form>
+<h2>{{ 'Edit' if editing else 'Add' }} employee</h2>
+<form method="post" action="/automation/employees" class="grid">
+  <input type="hidden" name="id" value="{{ editing.id if editing else 0 }}">
+  {% for f, label in [('first_name','First name'),('last_name','Last name'),('email','Email'),('job_title','Job title')] %}
+  <label>{{ label }}<input name="{{ f }}" type="{{ 'email' if f == 'email' else 'text' }}" required value="{{ editing[f] if editing }}" data-testid="emp-{{ f }}"></label>{% endfor %}
+  <label>Department<select name="department" data-testid="emp-department">{% for d in ['QA','HR','IT','Sales','Finance'] %}<option {{ 'selected' if editing and editing.department == d }}>{{ d }}</option>{% endfor %}</select></label>
+  <label>Custom department (optional)<input name="custom_department" maxlength="40" placeholder="Overrides the list" value="{{ editing.department if editing and editing.department not in ['QA','HR','IT','Sales','Finance'] }}" data-testid="emp-custom-department"></label>
+  <button data-testid="emp-save">Save employee</button>
+</form>
+<div class="scroll"><table id="people" data-testid="employee-table">
+  <thead><tr><th><button type="button" id="sort" data-testid="sort-name">Name ↕</button></th><th>Email</th><th>Department</th><th>Job title</th><th>Actions</th></tr></thead>
+  <tbody>{% for e in employees %}<tr data-testid="employee-row"><td>{{ e.first_name }} {{ e.last_name }}</td><td>{{ e.email }}</td><td>{{ e.department }}</td><td>{{ e.job_title }}</td>
+  <td class="row"><a href="?edit={{ e.id }}" data-testid="edit-{{ e.id }}">Edit</a><form method="post" action="/automation/employees/{{ e.id }}/delete" onsubmit="return confirm('Delete this employee?')"><button data-testid="delete-{{ e.id }}">Delete</button></form></td></tr>
+  {% else %}<tr><td colspan="5">No employees found.</td></tr>{% endfor %}</tbody>
+</table></div>
+
+{% elif section == "leave" %}
+<form method="post" action="/automation/leave/sample"><button data-testid="load-sample-leave">Load sample leave requests</button></form>
+<form method="post" action="/automation/leave" class="grid" style="margin-top:1rem">
+  <label>Employee<select name="employee_id" required data-testid="leave-employee">{% for id, n in names.items() %}<option value="{{ id }}">{{ n }}</option>{% endfor %}</select></label>
+  <label>Start date<input type="date" name="start_date" required data-testid="leave-start"></label>
+  <label>End date<input type="date" name="end_date" required data-testid="leave-end"></label>
+  <label>Reason<textarea name="reason" required data-testid="leave-reason"></textarea></label>
+  <button data-testid="leave-submit">Request leave</button>
+</form>
+<div class="scroll"><table data-testid="leave-table"><tr><th>Employee</th><th>Dates</th><th>Reason</th><th>Status</th><th>Actions</th></tr>
+{% for l in leaves %}<tr data-testid="leave-row"><td>{{ names.get(l.employee_id) }}</td><td>{{ l.start_date }} to {{ l.end_date }}</td><td>{{ l.reason }}</td><td data-testid="status-{{ l.id }}">{{ l.status }}</td><td class="row">{% for s, t in [('approved','Approve'),('rejected','Reject')] %}<form method="post" action="/automation/leave/{{ l.id }}/{{ s }}"><button data-testid="{{ s }}-{{ l.id }}">{{ t }}</button></form>{% endfor %}</td></tr>{% endfor %}
+</table></div>
+
+{% elif section == "forms" %}
+<form id="demo" class="grid">
+  <label>Text<input name="text" data-testid="text"></label>
+  <label>Password<input type="password" name="password" data-testid="password"></label>
+  <label>Number<input type="number" name="number" data-testid="number"></label>
+  <label>Date<input type="date" name="date" data-testid="date"></label>
+  <label>Text area<textarea name="area" data-testid="textarea"></textarea></label>
+  <label>Dropdown<select name="country" data-testid="dropdown"><option value="">Choose</option><option>India</option><option>Japan</option><option>Philippines</option></select></label>
+  <label>Multi select<select name="skills" multiple data-testid="multiselect"><option>Python</option><option>Java</option><option>SQL</option></select></label>
+  <label>Auto suggest<input name="city" list="cities" data-testid="autosuggest"><datalist id="cities"><option>Ludhiana<option>Delhi<option>Mumbai</datalist></label>
+  <fieldset><legend>Checkboxes</legend>{% for c in ['Reading','Music','Sports'] %}<label><input type="checkbox" name="hobby" value="{{ c }}" data-testid="check-{{ c|lower }}"> {{ c }}</label>{% endfor %}</fieldset>
+  <fieldset><legend>Radio buttons</legend>{% for r in ['Full time','Part time'] %}<label><input type="radio" name="type" value="{{ r }}" data-testid="radio-{{ loop.index }}"> {{ r }}</label>{% endfor %}</fieldset>
+  <label>Slider<input type="range" name="slider" data-testid="slider"></label>
+  <label>File upload<input type="file" name="file" multiple data-testid="upload"></label>
+  <label>Read only<input value="Cannot edit" readonly data-testid="readonly"></label>
+  <label>Disabled<input disabled data-testid="disabled"></label>
+  <button data-testid="form-submit">Submit form</button><button type="reset" data-testid="form-reset">Reset form</button>
+</form>
+<pre id="out" data-testid="form-result"></pre>
+
+{% elif section == "actions" %}
+<div class="row">{% for id, t in [('single','Click'),('double','Double click'),('context','Right click'),('alert','Show alert'),('confirm','Show confirm'),('prompt','Show prompt'),('delay','Show delayed button'),('enable','Enable in 3 seconds'),('toast','Show toast'),('window','Open new window')] %}<button id="{{ id }}" data-testid="btn-{{ id }}">{{ t }}</button>{% endfor %}
+<button id="target" disabled data-testid="btn-target">Disabled button</button></div>
+<div id="later"></div><p id="result" data-testid="action-result">No action yet</p>
+<div class="tip" tabindex="0" data-testid="hover">Hover over me<span data-testid="tooltip">Tooltip text</span></div>
+<p><a href="/" target="_blank" data-testid="new-tab">Open new tab</a> · <a download="sample.txt" href="data:text/plain,Practice%20file" data-testid="download">Download file</a></p>
+
+{% else %}
+<h2>Modal</h2><button id="open" data-testid="modal-open">Open modal</button>
+<dialog id="modal" data-testid="modal"><p>This is a modal.</p><button id="close" data-testid="modal-close">Close</button></dialog>
+<h2>Tabs</h2><div class="row"><button data-tab="Personal details" data-testid="tab-1">Personal</button><button data-tab="Job details" data-testid="tab-2">Job</button></div><p id="panel" data-testid="tab-panel">Personal details</p>
+<h2>Accordion</h2><details data-testid="accordion"><summary>Company policy</summary><p>Hidden policy text.</p></details>
+<h2>Drag and drop</h2><div class="row"><div id="drag" class="box" draggable="true" data-testid="drag">Drag me</div><div id="drop" class="box" data-testid="drop">Drop here</div></div>
+<h2>Dynamic elements</h2><button id="add" data-testid="add-item">Add item</button> <button id="remove" data-testid="remove-item">Remove item</button><ul id="list" data-testid="item-list"></ul>
+<h2>Loading</h2><button id="load" data-testid="load">Load data</button><p id="loaded" data-testid="load-result"></p>
+<h2>Iframe</h2><iframe title="Practice frame" data-testid="iframe" srcdoc="<input placeholder='Inside iframe' data-testid='frame-input'> <button onclick=&quot;this.textContent='Clicked'&quot;>Frame button</button>"></iframe>
+<h2>Shadow DOM</h2><div id="shadow" data-testid="shadow-host"></div>
+<h2>Scrolling</h2><div class="box long" data-testid="scroll-box">{% for i in range(1, 31) %}<p>Row {{ i }}</p>{% endfor %}</div>
+{% endif %}
+</section></div>
+<script src="/static/js/hub.js"></script>
+{% endblock %}
+~~~~
+
+### FILE: app/templates/ai.html
+
+~~~~
+{% extends "base.html" %}{% block content %}
+<h1 data-testid="ai-title">AI Automation</h1>
+<p>AI writes the first draft. You check it. <span class="pill" data-testid="ai-left">{{ left }} of {{ limit }} calls left today</span></p>
+<div class="cards">
+{% for id, title, label, hint in [
+ ('tests', 'Generate test cases', 'Requirement', 'A user logs in with a username and password…'),
+ ('failure', 'Analyze a failed test', 'Error log', 'TimeoutError: locator not found…')] %}
+<form method="post" action="/ai" class="card ai">
+  <h2>{{ title }}</h2>
+  <input type="hidden" name="tool" value="{{ id }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ label }}<textarea name="text" rows="5" required maxlength="{{ max_input }}" placeholder="{{ hint }}" data-testid="ai-{{ id }}-input">{{ text if tool == id }}</textarea></label>
+  <button data-testid="ai-{{ id }}-run">{{ title }}</button>
+</form>
+{% endfor %}
+</div>
+{% if result %}<article class="card answer"><span class="pill" data-testid="ai-source">{{ source }}</span><div data-testid="ai-result">{{ result|safe }}</div></article>{% endif %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+window.hljs?.highlightAll();
+let busy = false;
+document.querySelectorAll('form.ai').forEach(f => f.addEventListener('submit', e => {
+  if (busy) return e.preventDefault();
+  busy = true;
+  document.querySelectorAll('form.ai button').forEach(b => b.disabled = true);
+  f.querySelector('button').textContent = 'Working…';
+}));
+addEventListener('pageshow', e => e.persisted && location.replace('/ai'));
+document.querySelectorAll('.copy').forEach(b => b.onclick = async () => {
+  await navigator.clipboard.writeText(b.closest('.code').querySelector('pre').textContent);
+  b.textContent = 'Copied';
+});
+</script>
+{% endblock %}
+~~~~
+
+### FILE: app/templates/api.html
+
+~~~~
+{% extends "base.html" %}{% block content %}
+<div class="hero"><h1 data-testid="api-title">API testing lab</h1>
+<p>Full CRUD on a separate database, ready for Postman.</p>
+<a class="button" href="/static/postman/hrm-api-lab.json" download data-testid="download-collection">Download Postman collection</a></div>
+<div class="cards">
+<div class="card"><h2>Credentials</h2><p><code>POST /api/lab/token</code><br><code>{"username":"lab","password":"lab123"}</code></p><p>Then send <code>Authorization: Bearer &lt;token&gt;</code>, or <code>X-API-Key: {{ key }}</code>.</p></div>
+<div class="card"><h2>Run it in Postman</h2><p>Import the file, open the collection and click Run. Each request has assertions in its post-response script.</p><p><a href="/docs">Open Swagger docs</a></p></div>
+</div>
+<div class="scroll"><table><tr><th>Method</th><th>Path (after /api/lab)</th><th>Success</th><th>Practise</th></tr>
+{% for m, p, s, n in [('GET','/employees','200','search, department, sort, order, page, limit'),('GET','/employees/{id}','200','path parameter, 404'),('POST','/employees','201','body, Location header, 409, 422'),('PUT','/employees/{id}','200','full replace'),('PATCH','/employees/{id}','200','partial update, 400'),('DELETE','/employees/{id}','204','empty response'),('POST','/reset','200','restore sample data')] %}
+<tr><td><span class="pill">{{ m }}</span></td><td><code>{{ p }}</code></td><td>{{ s }}</td><td>{{ n }}</td></tr>{% endfor %}</table></div>
+{% endblock %}
+~~~~
+
+### FILE: app/static/css/app.css
+
+~~~~
+:root{color-scheme:light dark;--bg:#f7f8fc;--card:#fff;--ink:#171a2b;--muted:#5d637e;--line:#e3e5f0;--brand:#5146e5;--brand2:#8b3ff0;--soft:#efeefd;--code:#282c34;--shadow:0 1px 2px #1a1c4010,0 12px 32px #1a1c400d}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1120;--card:#181b2e;--ink:#eceefa;--muted:#a3a8c4;--line:#2b2f49;--brand:#7c72ff;--brand2:#a866ff;--soft:#26254a;--code:#0a0c16;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;font:15.5px/1.65 "Plus Jakarta Sans","Segoe UI",sans-serif;background:radial-gradient(60rem 28rem at 50% -8rem,var(--soft),transparent) var(--bg);color:var(--ink);min-height:100vh}
+nav{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem;padding:.7rem 1.5rem;background:color-mix(in srgb,var(--card) 80%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.brand{font-weight:800;margin-right:auto;background:linear-gradient(90deg,var(--brand),var(--brand2));-webkit-background-clip:text;color:transparent;font-size:1.15rem}
+nav a{color:var(--muted);text-decoration:none;font-weight:600;padding:.4rem .85rem;border-radius:99px}
+nav a:hover,nav a.on{background:var(--soft);color:var(--brand)}
+main{max-width:72rem;margin:auto;padding:3rem 1.25rem}
+a{color:var(--brand)}
+h1{font-size:clamp(1.9rem,4.5vw,3rem);line-height:1.12;letter-spacing:-.035em;margin:0 0 .75rem}
+h2{font-size:1.2rem;letter-spacing:-.015em;margin:1.75rem 0 .75rem}
+p{color:var(--muted)}
+.hero{text-align:center;max-width:44rem;margin:1rem auto 3rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1.25rem;margin:1.5rem 0}
+.card,aside,section,fieldset,.box,dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px}
+.card,section{padding:1.75rem;box-shadow:var(--shadow)}
+.card{text-decoration:none}.card h2{margin-top:0}
+a.card{transition:transform .2s,border-color .2s}a.card:hover{transform:translateY(-3px);border-color:var(--brand)}
+form{display:grid;gap:1rem;max-width:22rem}form.card{max-width:none;align-content:start}
+label{font-weight:600;font-size:.92rem}
+input,select,textarea{display:block;width:100%;margin-top:.3rem;padding:.7rem .85rem;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px}
+input[type=checkbox],input[type=radio]{display:inline;width:auto;accent-color:var(--brand)}
+input[type=range]{padding:0;accent-color:var(--brand)}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:2px}
+button,.button{display:inline-block;font:600 .95rem inherit;font-family:inherit;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));border:0;border-radius:12px;padding:.7rem 1.2rem;text-decoration:none;cursor:pointer}
+button:hover,.button:hover{filter:brightness(1.1)}button:disabled{opacity:.45;cursor:not-allowed}
+code{font-family:"JetBrains Mono",Consolas,monospace;font-size:.88em;background:var(--soft);padding:.12rem .35rem;border-radius:6px}
+.pill{display:inline-block;background:var(--soft);color:var(--brand);border-radius:99px;padding:.2rem .85rem;font-size:.85rem;font-weight:600}
+.answer{max-width:54rem;margin:2rem auto}
+.answer h3{font-size:1.15rem;margin:1.75rem 0 .5rem;padding-bottom:.4rem;border-bottom:1px solid var(--line)}
+.answer p,.answer li{color:var(--ink);margin:.45rem 0}.answer li::marker{color:var(--brand)}
+.code{margin:1rem 0;border-radius:14px;overflow:hidden;background:var(--code);color:#dfe3ee}
+.code header{display:flex;justify-content:space-between;align-items:center;padding:.4rem .5rem .4rem 1rem;border-bottom:1px solid #ffffff1a;font-size:.82rem}
+.code pre{margin:0;overflow:auto;padding:1rem}.code pre code{background:none;padding:0}
+.code .copy{padding:.25rem .8rem;font-size:.8rem;background:#ffffff1f}
+.error{color:#e5484d}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:.8rem;border-bottom:1px solid var(--line)}th{background:var(--soft)}tbody tr:hover{background:var(--soft)}
+.hub{display:flex;gap:1.25rem;align-items:flex-start}
+aside{display:grid;gap:.25rem;min-width:13rem;padding:.75rem;position:sticky;top:5rem}
+aside a{padding:.6rem .85rem;border-radius:12px;text-decoration:none;color:var(--muted);font-weight:600}
+aside a.on{background:var(--soft);color:var(--brand)}
+section{flex:1;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;max-width:none}.row input{width:auto;margin:0}
+.grid{grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));max-width:none;margin-bottom:1.5rem}
+.box{border:2px dashed var(--line);padding:1rem}.long{height:8rem;overflow:auto}
+.msg{padding:.75rem 1rem;border-radius:12px;background:#22a06b22;color:var(--ink)}
+.tip span{display:none;margin-left:1rem;background:var(--ink);color:var(--bg);padding:.2rem .6rem;border-radius:8px}.tip:hover span,.tip:focus span{display:inline}
+.toast{position:fixed;right:1rem;bottom:1rem;background:var(--ink);color:var(--bg);padding:1rem 1.25rem;border-radius:12px}
+dialog{padding:1.5rem}iframe{width:100%;background:#fff;border:1px solid var(--line);border-radius:12px}
+@media(max-width:46rem){.hub{flex-direction:column;align-items:stretch}aside{position:static}nav{position:static}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+body{display:flex;flex-direction:column}main{width:100%;flex:1}
+footer{background:var(--card);border-top:1px solid var(--line);padding:3rem 1.25rem 1.5rem}
+.cols,.bottom{max-width:69.5rem;margin:auto}
+.cols{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:2rem}
+footer h4{margin:0 0 .6rem}footer .cols a{display:block;padding:.2rem 0;color:var(--muted);text-decoration:none}footer a:hover{text-decoration:underline}
+.bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem;margin-top:2rem;padding-top:1.25rem;border-top:1px solid var(--line);color:var(--muted);font-size:.88rem}
+@media(max-width:46rem){.cols{grid-template-columns:1fr 1fr}}
+~~~~
+
+### FILE: app/static/css/hub.css
+
+~~~~
+/* styles moved to app.css */
+~~~~
+
+### FILE: app/static/js/hub.js
+
+~~~~
+const $ = id => document.getElementById(id);
+const on = (id, event, fn) => $(id)?.addEventListener(event, fn);
+const say = text => $('result').textContent = text;
+
+on('sort', 'click', () => {
+  const body = $('people').tBodies[0];
+  body.dataset.dir = body.dataset.dir === '1' ? '-1' : '1';
+  [...body.rows].sort((a, b) => body.dataset.dir * a.cells[0].textContent.localeCompare(b.cells[0].textContent))
+    .forEach(row => body.append(row));
+});
+on('demo', 'submit', e => {
+  e.preventDefault();
+  const data = {};
+  new FormData(e.target).forEach((v, k) => (data[k] ||= []).push(v.name ?? v));
+  $('out').textContent = JSON.stringify(data, null, 2);
+});
+on('demo', 'reset', () => $('out').textContent = '');
+
+on('single', 'click', () => say('Clicked'));
+on('double', 'dblclick', () => say('Double clicked'));
+on('context', 'contextmenu', e => { e.preventDefault(); say('Right clicked'); });
+on('alert', 'click', () => { alert('Hello from alert'); say('Alert closed'); });
+on('confirm', 'click', () => say(confirm('Continue?') ? 'Accepted' : 'Dismissed'));
+on('prompt', 'click', () => say('Prompt value: ' + prompt('Your name?')));
+on('delay', 'click', () => setTimeout(() => $('later').innerHTML = '<button data-testid="delayed">I appeared</button>', 3000));
+on('enable', 'click', () => setTimeout(() => { $('target').disabled = false; $('target').textContent = 'Enabled button'; }, 3000));
+on('target', 'click', () => say('Enabled button clicked'));
+on('toast', 'click', () => {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.dataset.testid = 'toast'; t.textContent = 'Saved successfully';
+  document.body.append(t); setTimeout(() => t.remove(), 3000);
+});
+on('window', 'click', () => window.open('/', '_blank', 'width=500,height=500'));
+
+on('open', 'click', () => $('modal').showModal());
+on('close', 'click', () => $('modal').close());
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => $('panel').textContent = b.dataset.tab);
+on('drag', 'dragstart', e => e.dataTransfer.setData('text', 'item'));
+on('drop', 'dragover', e => e.preventDefault());
+on('drop', 'drop', e => { e.preventDefault(); $('drop').textContent = 'Dropped!'; });
+on('add', 'click', () => $('list').insertAdjacentHTML('beforeend', `<li>Item ${$('list').children.length + 1}</li>`));
+on('remove', 'click', () => $('list').lastElementChild?.remove());
+on('load', 'click', () => { $('loaded').textContent = 'Loading...'; setTimeout(() => $('loaded').textContent = 'Data loaded', 3000); });
+if ($('shadow')) $('shadow').attachShadow({ mode: 'open' }).innerHTML = '<input data-testid="shadow-input" placeholder="Inside shadow DOM">';
+~~~~
+
+### FILE: app/static/postman/hrm-api-lab.json
+
+~~~~
+{
+ "info": {
+  "name": "HRM API Lab",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "variable": [
+  {
+   "key": "baseUrl",
+   "value": "http://127.0.0.1:8000"
+  },
+  {
+   "key": "token",
+   "value": ""
+  },
+  {
+   "key": "id",
+   "value": ""
+  }
+ ],
+ "item": [
+  {
+   "name": "01 Get token",
+   "request": {
+    "method": "POST",
+    "url": "{{baseUrl}}/api/lab/token",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"username\": \"lab\", \"password\": \"lab123\"}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test('status is 200', () => pm.response.to.have.status(200));",
+       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+       "pm.collectionVariables.set('token', pm.response.json().token);"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "02 Reset data",
+   "request": {
+    "method": "POST",
+    "url": "{{baseUrl}}/api/lab/reset",
+    "header": [
+     {
+      "key": "Authorization",
+      "value": "Bearer {{token}}"
+     }
+    ]
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test('status is 200', () => pm.response.to.have.status(200));",
+       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "03 List with query params",
+   "request": {
+    "method": "GET",
+    "url": "{{baseUrl}}/api/lab/employees?department=QA&sort=salary&order=desc&page=1&limit=5",
+    "header": [
+     {
+      "key": "Authorization",
+      "value": "Bearer {{token}}"
+     }
+    ]
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test('status is 200', () => pm.response.to.have.status(200));",
+       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+       "pm.test('only QA', () => pm.response.json().data.forEach(x => pm.expect(x.department).to.eql('QA')));",
+       "pm.test('total header', () => pm.response.to.have.header('X-Total-Count'));"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "04 Create",
+   "request": {
+    "method": "POST",
+    "url": "{{baseUrl}}/api/lab/employees",
+    "header": [
+     {
+      "key": "Authorization",
+      "value": "Bearer {{token}}"
+     },
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"first_name\": \"Tara\", \"last_name\": \"Sen\", \"email\": \"tara@lab.test\", \"department\": \"QA\", \"salary\": 50000}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test('status is 201', () => pm.response.to.have.status(201));",
+       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+       "pm.collectionVariables.set('id', pm.response.json().id);",
+       "pm.test('email saved', () => pm.expect(pm.response.json().email).to.eql('tara@lab.test'));"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "05 Duplicate email",
+   "request": {
+    "method": "POST",
+    "url": "{{baseUrl}}/api/lab/employees",
+    "header": [
+     {
+      "key": "Authorization",
+      "value": "Bearer {{token}}"
+     },
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"first_name\": \"Tara\", \"last_name\": \"Sen\", \"email\": \"tara@lab.test\", \"department\": \"QA\", \"salary\": 50000}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test('status is 409', () => pm.response.to.have.status(409));",
+       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "06 Get by path param",
+   "request": {
+    "method": "GET",
+    "url": "{{baseUrl}}/api/lab/employees/{{id}}",
+    "header": [
+     {
+      "key": "Authorization",
+      "value": "Bearer {{token}}"
+     }
+    ]
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test('status is 200', () => pm.response.to.have.status(200));",
+       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+       "pm.test('schema', () => pm.response.to.have.jsonSchema({type:'object', required:['id','email','salary']}));"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "07 Replace with PUT",
+   "request": {
+    "method": "PUT",
+    "url": "{{baseUrl}}/api/lab/employees/{{id}}",
+    "header": [
+     {
+      "key": "Authorization",
+      "value": "Bearer {{token}}"
+     },
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"first_name\": \"Tara\", \"last_name\": \"Sen\", \"email\": \"tara@lab.test\", \"department\": \"IT\", \"salary\": 50000}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test('status is 200', () => pm.response.to.have.status(200));",
+       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "08 Update with PATCH",
+   "request": {
+    "method": "PATCH",
+    "url": "{{baseUrl}}/api/lab/employees/{{id}}",
+    "header": [
+     {
+      "key": "Authorization",
+      "value": "Bearer {{token}}"
+     },
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"salary\": 65000}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test('status is 200', () => pm.response.to.have.status(200));",
+       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+       "pm.test('salary changed', () => pm.expect(pm.response.json().salary).to.eql(65000));"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "09 Invalid body",
+   "request": {
+    "method": "POST",
+    "url": "{{baseUrl}}/api/lab/employees",
+    "header": [
+     {
+      "key": "Authorization",
+      "value": "Bearer {{token}}"
+     },
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"first_name\": \"\"}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test('status is 422', () => pm.response.to.have.status(422));",
+       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "10 No auth",
+   "request": {
+    "method": "POST",
+    "url": "{{baseUrl}}/api/lab/employees",
+    "header": [
+     {
+      "key": "Content-Type",
+      "value": "application/json"
+     }
+    ],
+    "body": {
+     "mode": "raw",
+     "raw": "{\"first_name\": \"Tara\", \"last_name\": \"Sen\", \"email\": \"tara@lab.test\", \"department\": \"QA\", \"salary\": 50000}"
+    }
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test('status is 401', () => pm.response.to.have.status(401));",
+       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "11 Delete",
+   "request": {
+    "method": "DELETE",
+    "url": "{{baseUrl}}/api/lab/employees/{{id}}",
+    "header": [
+     {
+      "key": "Authorization",
+      "value": "Bearer {{token}}"
+     }
+    ]
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test('status is 204', () => pm.response.to.have.status(204));",
+       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+       ""
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "12 Get deleted",
+   "request": {
+    "method": "GET",
+    "url": "{{baseUrl}}/api/lab/employees/{{id}}",
+    "header": [
+     {
+      "key": "Authorization",
+      "value": "Bearer {{token}}"
+     }
+    ]
+   },
+   "event": [
+    {
+     "listen": "test",
+     "script": {
+      "exec": [
+       "pm.test('status is 404', () => pm.response.to.have.status(404));",
+       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+       ""
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
+~~~~
+

@@ -11,12 +11,14 @@
 
 {% if section == "employees" %}
 <form class="row"><input name="q" value="{{ q }}" placeholder="Name or department" data-testid="search-input"><button data-testid="search-button">Search</button><a href="/automation/employees" data-testid="search-reset">Reset</a></form>
+<form method="post" action="/automation/employees/sample"><button data-testid="load-sample-employees">Load sample employees</button></form>
 <h2>{{ 'Edit' if editing else 'Add' }} employee</h2>
 <form method="post" action="/automation/employees" class="grid">
   <input type="hidden" name="id" value="{{ editing.id if editing else 0 }}">
   {% for f, label in [('first_name','First name'),('last_name','Last name'),('email','Email'),('job_title','Job title')] %}
   <label>{{ label }}<input name="{{ f }}" type="{{ 'email' if f == 'email' else 'text' }}" required value="{{ editing[f] if editing }}" data-testid="emp-{{ f }}"></label>{% endfor %}
   <label>Department<select name="department" data-testid="emp-department">{% for d in ['QA','HR','IT','Sales','Finance'] %}<option {{ 'selected' if editing and editing.department == d }}>{{ d }}</option>{% endfor %}</select></label>
+  <label>Custom department (optional)<input name="custom_department" maxlength="40" placeholder="Overrides the list" value="{{ editing.department if editing and editing.department not in ['QA','HR','IT','Sales','Finance'] }}" data-testid="emp-custom-department"></label>
   <button data-testid="emp-save">Save employee</button>
 </form>
 <div class="scroll"><table id="people" data-testid="employee-table">
@@ -27,7 +29,8 @@
 </table></div>
 
 {% elif section == "leave" %}
-<form method="post" action="/automation/leave" class="grid">
+<form method="post" action="/automation/leave/sample"><button data-testid="load-sample-leave">Load sample leave requests</button></form>
+<form method="post" action="/automation/leave" class="grid" style="margin-top:1rem">
   <label>Employee<select name="employee_id" required data-testid="leave-employee">{% for id, n in names.items() %}<option value="{{ id }}">{{ n }}</option>{% endfor %}</select></label>
   <label>Start date<input type="date" name="start_date" required data-testid="leave-start"></label>
   <label>End date<input type="date" name="end_date" required data-testid="leave-end"></label>

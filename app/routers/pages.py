@@ -1,4 +1,6 @@
+import json
 from datetime import date
+from pathlib import Path
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -9,6 +11,23 @@ from ..models import Employee, LeaveRequest, User
 
 router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory="app/templates")
+
+
+def site():
+    """Owner details for the footer. Only https links are shown."""
+    try:
+        data = json.loads(Path("app/site.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        data = {}
+    return {k: v if k == "name" or str(v).startswith("https://") else "" for k, v in data.items()}
+
+
+templates.env.globals["site"] = site
+
+SAMPLE_PEOPLE = [("Aarav", "Sharma", "QA", "Test Engineer"), ("Meera", "Kapoor", "HR", "HR Executive"),
+                 ("Kabir", "Singh", "IT", "Developer"), ("Isha", "Verma", "Sales", "Sales Lead"),
+                 ("Rohan", "Das", "Finance", "Accountant"), ("Nisha", "Paul", "QA", "SDET")]
+
 SECTIONS = {"employees": "Employees", "leave": "Leave", "forms": "Form controls",
             "actions": "Clicks and alerts", "widgets": "Advanced widgets"}
 
@@ -79,6 +98,7 @@ def hub(request: Request, section: str, q: str = "", edit: int = 0, msg: str = "
 def save_employee(request: Request, id: int = Form(0), first_name: str = Form(...),
                   last_name: str = Form(...), email: str = Form(...),
                   department: str = Form(...), job_title: str = Form(...),
+                  custom_department: str = Form(""),
                   db: Session = Depends(get_db)):
     if "user" not in request.session:
         return go("/login")
@@ -89,10 +109,45 @@ def save_employee(request: Request, id: int = Form(0), first_name: str = Form(..
     if not e:
         return go("/automation/employees?msg=Employee not found")
     e.first_name, e.last_name, e.email = first_name, last_name, email
-    e.department, e.job_title = department, job_title
+    e.department, e.job_title = custom_department.strip() or department, job_title
     db.add(e)
     db.commit()
     return go("/automation/employees?msg=Employee saved")
+
+
+def add_sample_people(db: Session) -> int:
+    added = 0
+    for first, last, dept, title in SAMPLE_PEOPLE:
+        email = f"{first}.{last}@sample.test".lower()
+        if not db.query(Employee).filter_by(email=email).first():
+            db.add(Employee(first_name=first, last_name=last, email=email,
+                            department=dept, job_title=title))
+            added += 1
+    db.commit()
+    return added
+
+
+@router.post("/automation/employees/sample")
+def sample_employees(request: Request, db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    return go(f"/automation/employees?msg={add_sample_people(db)} sample employees added")
+
+
+@router.post("/automation/leave/sample")
+def sample_leave(request: Request, db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    if not db.query(Employee).first():
+        add_sample_people(db)
+    people = db.query(Employee).limit(5).all()
+    reasons = ["Family function", "Medical appointment", "Vacation", "Exam", "Personal work"]
+    for i, (person, reason) in enumerate(zip(people, reasons)):
+        if not db.query(LeaveRequest).filter_by(employee_id=person.id, reason=reason).first():
+            db.add(LeaveRequest(employee_id=person.id, reason=reason,
+                                start_date=date(2027, 1, 4 + i), end_date=date(2027, 1, 5 + i)))
+    db.commit()
+    return go("/automation/leave?msg=Sample leave requests loaded")
 
 
 @router.post("/automation/employees/{emp_id}/delete")
