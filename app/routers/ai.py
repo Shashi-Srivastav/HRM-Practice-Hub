@@ -33,23 +33,39 @@ PROMPTS = {
 
 def to_html(text: str) -> str:
     """Escape everything first, then add a small set of Markdown formatting."""
-    out = []
-    for i, part in enumerate(re.split(r"```[\w-]*\n?", text)):
-        part = html.escape(part)
-        if i % 2:
-            out.append(f'<div class="code"><button type="button" class="copy">Copy</button><pre>{part}</pre></div>')
-            continue
-        for line in part.splitlines():
-            line = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", line.strip())
-            line = re.sub(r"`([^`]+)`", r"<code>\1</code>", line)
-            if not line or line == "---":
-                continue
-            if line.startswith("#"):
-                out.append(f"<h3>{line.lstrip('# ')}</h3>")
-            elif re.match(r"([-*]|\d+\.) ", line):
-                out.append(f'<p class="item">{re.sub(r"^[-*] ", "• ", line)}</p>')
-            else:
-                out.append(f"<p>{line}</p>")
+    out, tag = [], None
+
+    def close():
+        nonlocal tag
+        if tag:
+            out.append(f"</{tag}>")
+            tag = None
+
+    for i, part in enumerate(re.split(r"```([\w-]*)[^\n]*\n?", text)):
+        if i % 4 == 1:
+            lang = part or "code"
+        elif i % 4 == 2:
+            close()
+            out.append(f'<div class="code"><header>{lang}<button type="button" class="copy">Copy</button></header>'
+                       f'<pre><code class="language-{lang}">{html.escape(part)}</code></pre></div>')
+        elif i % 4 == 0:
+            for line in html.escape(part).splitlines():
+                line = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", line.strip())
+                line = re.sub(r"`([^`]+)`", r"<code>\1</code>", line)
+                if not line or line == "---":
+                    continue
+                item = re.match(r"(?:[-*]|(\d+)\.)\s+(.*)", line)
+                if item:
+                    kind = "ol" if item[1] else "ul"
+                    if tag != kind:
+                        close()
+                        tag = kind
+                        out.append(f'<ol start="{item[1]}">' if item[1] else "<ul>")
+                    out.append(f"<li>{item[2]}</li>")
+                else:
+                    close()
+                    out.append(f"<h3>{line.lstrip('# ')}</h3>" if line.startswith("#") else f"<p>{line}</p>")
+    close()
     return "".join(out)
 
 

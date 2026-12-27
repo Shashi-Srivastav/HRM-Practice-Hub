@@ -14,7 +14,10 @@
 {% endfor %}
 </div>
 {% if result %}<article class="card answer"><span class="pill" data-testid="ai-source">{{ source }}</span><div data-testid="ai-result">{{ result|safe }}</div></article>{% endif %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script>
+window.hljs?.highlightAll();
 let busy = false;
 document.querySelectorAll('form.ai').forEach(f => f.addEventListener('submit', e => {
   if (busy) return e.preventDefault();
@@ -24,7 +27,7 @@ document.querySelectorAll('form.ai').forEach(f => f.addEventListener('submit', e
 }));
 addEventListener('pageshow', e => e.persisted && location.replace('/ai'));
 document.querySelectorAll('.copy').forEach(b => b.onclick = async () => {
-  await navigator.clipboard.writeText(b.nextElementSibling.textContent);
+  await navigator.clipboard.writeText(b.closest('.code').querySelector('pre').textContent);
   b.textContent = 'Copied';
 });
 </script>

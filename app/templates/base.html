@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HRM Practice Hub</title>
-  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
+  <link rel="stylesheet" href="/static/css/app.css?v=3">
 </head>
 <body>
   <nav>
-    <a href="/" data-testid="nav-home">Home</a>
-    <a href="{{ '/dashboard' if request.session.user else '/login' }}" data-testid="nav-hrm">HRM App</a>
-    <a href="/automation" data-testid="nav-automation">UI Automation</a>
-    <a href="/api-testing" data-testid="nav-api">API Testing</a>
-    <a href="/ai" data-testid="nav-ai">AI Automation</a>
-    <a href="/future" data-testid="nav-future">Coming Soon</a>
+    <b class="brand">HRM Hub</b>
+    {% set path = request.url.path %}
+    {% for url, id, label, match in [('/','home','Home','/'), ('/dashboard' if request.session.user else '/login','hrm','HRM App','/login'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/future','future','Coming Soon','/future')] %}
+    <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
   </nav>
   <main>{% block content %}{% endblock %}</main>
 </body>
