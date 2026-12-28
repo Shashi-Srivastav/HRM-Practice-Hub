@@ -10,11 +10,13 @@ Learning test automation needs an application you are free to click, break and t
 
 | Area | What you can do |
 |---|---|
-| UI practice | Add, edit and delete employees, manage leave, use forms, popups, frames and drag and drop |
-| Bug hunting | Find defects that were planted on purpose, in the screens and the API |
-| API testing | Call a REST API from Postman, or run the included API tests |
-| AI assistant | Draft test cases and get help reading a failed test |
-| Automation framework | Browse UI test code and results |
+| UI Automation | Manage employees and leave, use forms, popups, frames and drag and drop, and hunt planted bugs |
+| API Automation | Run API tests from the page, read their reports, or practise with Postman |
+| AI Automation | Draft test cases and get help reading a failed test |
+| Dashboard | See labelled charts of test and load results, download reports and learn how the frameworks work |
+| Docs | Read the full project documentation |
+
+Pages change without a full reload, the site follows your light or dark setting, and there are Christmas, winter and summer effects. At Christmas you can kick the snow, throw snowballs and burst them.
 
 ## Run it on your computer
 
@@ -29,6 +31,8 @@ python -m venv .venv
 ```
 
 Open http://127.0.0.1:8000.
+
+Full details are in the [documentation](docs/HRM_Practice_Hub_Documentation.md).
 
 ## Run the tests
 
@@ -53,6 +57,3 @@ FastAPI, SQLite, Jinja2, plain CSS and JavaScript. Built by [Shashi Srivastava](
 
 Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md) and the [MIT licence](LICENSE).
 
-## Quality dashboard
-
-Open **Dashboard** for charts of UI and API results, a small load test (up to 20 users and 200 requests, local only) and HTML, CSV, JSON or PDF downloads.

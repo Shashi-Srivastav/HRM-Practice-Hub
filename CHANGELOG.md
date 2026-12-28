@@ -1,5 +1,20 @@
 # Changelog
 
+## v19
+Documentation updated.
+
+## v18
+Navigation without full reloads, full menu names, snow physics.
+
+## v17
+Labelled charts, merged Dashboard and framework page, new sections across pages.
+
+## v16
+Quality dashboard, load test and report downloads.
+
+## v15
+Public README, API automation framework, new AI page.
+
 ## v14
 Home page fix and framework README.
 

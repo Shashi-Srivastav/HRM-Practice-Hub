@@ -213,19 +213,22 @@ def read_results(path: Path):
     return rows
 
 
-@router.get("/framework")
-def framework(request: Request):
+def framework_data():
+    """Framework code and the latest UI results (local run, else the saved one)."""
     data = json.loads(Path("app/framework.json").read_text(encoding="utf-8"))
     live = Path("automation/reports/junit.xml")
-    source = f"Snapshot of a run on {data['date']}"
     if live.exists():
         try:
-            data["results"], source = read_results(live), "Your latest local run"
+            data["results"] = read_results(live)
         except ElementTree.ParseError:
             pass
-    passed = sum(r["status"] == "passed" for r in data["results"])
-    return page(request, "framework.html", source=source, passed=passed,
-                failed=len(data["results"]) - passed, has_report=Path("automation/reports/report.html").exists(), **data)
+    data["has_report"] = Path("automation/reports/report.html").exists()
+    return data
+
+
+@router.get("/framework")
+def framework():
+    return go("/quality#framework")
 
 
 @router.get("/framework/report")
@@ -233,9 +236,9 @@ def framework_report(request: Request):
     report = Path("automation/reports/report.html")
     if "user" not in request.session:
         return go("/login")
-    return FileResponse(report) if report.exists() else go("/framework")
+    return FileResponse(report) if report.exists() else go("/quality#framework")
 
 
 @router.get("/future")
-def soon(request: Request):
-    return page(request, "soon.html")
+def future():
+    return go("/")

@@ -93,5 +93,10 @@
 <h2>Scrolling</h2><div class="box long" data-testid="scroll-box">{% for i in range(1, 31) %}<p>Row {{ i }}</p>{% endfor %}</div>
 {% endif %}
 </section></div>
+{% from "_story.html" import story %}
+<div class="stories">
+{{ story('Practise', 'Find it by test ID', 'Every control here has a stable data-testid, so a test can locate it reliably.', ['Right click a control and choose Inspect', 'Copy its data-testid', 'Use get_by_test_id in Playwright'], ['<input data-testid="text">', 'page.get_by_test_id("text")', '.fill("hello")']) }}
+{{ story('Assert', 'Check what the user sees', 'An action alone proves nothing. Follow it with an expectation.', ['expect() waits automatically', 'Avoid fixed sleeps', 'Create your own data and clean it up'], ['Click: Save employee', 'expect(message)', 'to_have_text("Employee saved")']) }}
+</div>
 <script src="/static/js/hub.js?v=2"></script>
 {% endblock %}

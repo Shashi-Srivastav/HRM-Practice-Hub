@@ -2,11 +2,13 @@
 <div class="hero"><h1 data-testid="docs-title">Project documentation</h1>
 <p>Give this file to any AI assistant to explain the whole project.</p>
 <a class="button" href="/static/docs/HRM_Practice_Hub_Documentation.md" download data-testid="download-docs">Download documentation</a></div>
+{% from "_story.html" import story %}
+<div class="stories">{{ story("Start here", "Three ways to use this document", "It explains the whole project in one file.", ["Read it to prepare for an interview", "Share it with a teammate", "Give it to an AI assistant as context"], ["Idea and design", "Pages and data", "Source code"]) }}</div>
 <article class="card answer" id="doc" style="max-width:none;overflow-wrap:anywhere">Loading…</article>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
-<script>
+<script>{
 (async () => {
   const box = document.getElementById('doc');
   try {
@@ -19,5 +21,5 @@
     await mermaid.run({ nodes: box.querySelectorAll('.mermaid') });
   } catch (e) { if (box.textContent === 'Loading…') box.textContent = 'Could not display it here. Use the download button.'; }
 })();
-</script>
+}</script>
 {% endblock %}

@@ -2,15 +2,19 @@
 {% if not request.session.user %}<div class="card"><p><a href="/login">Log in</a> to see live data and run the tests.</p></div>{% else %}
 <div class="row"><button id="run-all" data-run="all" data-testid="run-all">▶ Run all sections</button><span class="pill" id="run-state" data-testid="run-state">Ready</span></div>
 <div class="cards" id="studio" data-testid="studio"></div>
-<script>
+<script>{
 (() => {
   const box = document.getElementById('studio'), note = document.getElementById('run-state');
   let csrf = '', last = '';
   const el = (tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n; };
+  const all = document.getElementById('run-all');
+  let timer;
   async function refresh() {
+    if (!box.isConnected) return clearInterval(timer);
     const res = await fetch('/api-testing/status');
     if (!res.ok) return note.textContent = 'Log in again';
     const s = await res.json(); csrf = s.csrf;
+    if (!box.isConnected) return;
     note.textContent = s.running ? `Running ${s.running}…` : s.error || 'Ready';
     document.querySelectorAll('[data-run]').forEach(b => b.disabled = !!s.running);
     const now = JSON.stringify([s.running, s.results, s.data, s.catalog]);
@@ -41,14 +45,16 @@
       }
     }
   }
-  addEventListener('click', async e => {
+  const start = async e => {
     const name = e.target.dataset?.run; if (!name) return;
     e.target.disabled = true;
     const res = await fetch(`/api-testing/run/${name}`, { method: 'POST', headers: { 'X-CSRF': csrf } });
     if (!res.ok) note.textContent = (await res.json()).detail;
     else refresh();
-  });
-  refresh(); setInterval(refresh, 2500);
+  };
+  box.addEventListener('click', start);
+  all.addEventListener('click', start);
+  refresh(); timer = setInterval(refresh, 2500);
 })();
-</script>
+}</script>
 {% endif %}

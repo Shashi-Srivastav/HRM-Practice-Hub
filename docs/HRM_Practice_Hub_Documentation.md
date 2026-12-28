@@ -1,283 +1,132 @@
-# HRM Practice Hub: complete project documentation
+# HRM Practice Hub: project documentation
 
-Version 11, 27 December 2026. This one file describes the idea, design, behaviour, history and full source of the project.
-
-## 0. Instructions for any AI model reading this
-
-1. Treat this file as the source of truth. `docs/BLUEPRINT.md` and `README.md` in the project are older.
-2. The owner is a fresher building a portfolio for test automation job interviews. Explain simply.
-3. Keep the stack, folder structure, names, design tokens and `data-testid` values unless the owner asks to change them.
-4. The owner does not want manual editing. With every change, give a ready-to-paste **PowerShell** script that applies it to the project folder and prints whether it worked.
-5. Give complete files or exact replacements. Say what was tested and what was not.
-6. The owner's project folder is `<your project folder>` (Windows, VS Code, Python 3.14).
-7. Never ask for or print the real API key. `.env` and `*.db` stay out of Git.
-8. Section 12 holds every source file. After changing code, update this document too.
+Updated 28 December 2026. Live site: https://hrm-practice-hub.vercel.app · Code: https://github.com/Shashi-Srivastav/HRM-Practice-Hub
+Owner: Shashi Srivastava. Built with Claude by Anthropic.
 
 ## Contents
-1. Idea and goals · 2. Requests so far · 3. Architecture · 4. Design system · 5. Pages and behaviour · 6. Data · 7. API reference · 8. AI section · 9. Security · 10. Testing and status · 11. Run, rebuild and extend · 12. Source code
+1. What it is · 2. Features · 3. Pages · 4. Architecture · 5. Data · 6. API · 7. Automation frameworks · 8. Dashboard · 9. AI · 10. Security and limits · 11. Run and publish · 12. Notes for AI assistants · 13. Source code
 
-## 1. Idea and goals
+## 1. What it is
 
-**Abstract.** HRM Practice Hub is a small web app, inspired by OrangeHRM but with its own design, that is built to be tested. It puts three skills in one demonstrable project: UI automation, API testing and AI-assisted testing.
+A small HR web app built to be tested. It combines an application, a UI automation framework, an API automation framework, an API practice lab, an AI assistant for testers and a quality dashboard.
 
-**Problem.** A fresher needs something concrete to show in an interview, and a stable target to practise on.
+## 2. Features
 
-**Approach.** One FastAPI application with server-rendered pages, stable test IDs, fake data, an isolated API database and a human-reviewed AI helper.
+| Area | Features |
+|---|---|
+| UI Automation | Employees (add, edit, delete, search, sort, custom department, sample data), leave (request, approve, reject, sample data), form controls, clicks and alerts, advanced widgets, 8 planted bugs |
+| API Automation | Live sections from the app data, run buttons, per-section HTML reports, Postman practice lab with its own database and buggy endpoints |
+| AI Automation | Test case generator, failure analyzer, calls-left ring, 24-hour usage chart, guide |
+| Dashboard | Seven labelled charts, load test, HTML, CSV, JSON and print downloads, framework explanation, test list and code |
+| Experience | Navigation without full reloads, persistent login, light and dark mode, Christmas snow physics, winter crystals, summer sun, hover tilt |
 
-**Honest interview line.** "It is a practice app I built with AI help. The AI page drafts test cases and analyses failures, and I review the output."
+## 3. Pages
 
-```mermaid
-mindmap
-  root((HRM Practice Hub))
-    UI automation
-      Employees
-      Leave
-      Controls and widgets
-    API testing
-      CRUD
-      Auth
-      Postman assertions
-    AI assisted
-      Test cases
-      Failure analysis
-```
-
-Version 9: favicon `app/static/favicon.svg`; longer API guide; lab tokens are signed and need no storage; Vercel support (entry `app/main.py`, databases in `/tmp` so data is temporary, AI switched off when `VERCEL` is set, `SECRET_KEY` set as a Vercel environment variable).
-
-Version 10: login lasts 30 days across restarts (key kept in `.secret_key`), header Log out link, 10 wrong passwords per minute limit, security headers. New hub section `/automation/bugs` with 8 deliberate UI defects, and deliberate API defects under `/api/lab/buggy`. Never fix these unless asked.
-
-Version 11: header, home and footer switch between Log in and Log out; AI page has its own guide; UI automation framework version 1 in `automation/` (Python, pytest, Playwright, Page Object Model, HTML and JUnit reports, traces, defect log, CI in `.github/workflows/ui-tests.yml`). See `automation/FRAMEWORK.md`.
-
-## 2. What the owner asked for, and what was done
-
-| # | Request | Result |
+| Header name | Route | Login |
 |---|---|---|
-| 1 | Build the website from a blueprint | Login, layout, database, auth API |
-| 2 | Fix a broken virtual environment | Recreate `.venv`, use `python -m` |
-| 3 | A full OrangeHRM-like UI automation area | Five-section hub with employees, leave and controls |
-| 4 | Apply changes to the local project without manual work | PowerShell `Expand-Archive` commands |
-| 5 | Add AI automation to the header | Test case generator and failure analyzer |
-| 6 | Explain it for interviews | Plain explanation and honest talking points |
-| 7 | Protect the API key and bill, format AI output | Server limits, Markdown rendering |
-| 8 | Best, consistent, modern design | New design system with light and dark themes (owner loved it) |
-| 9 | A big-company style footer and a Postman API section | Multi-column footer, API lab with its own database and collection |
-| 10 | This documentation | This file |
+| Home | `/` | no |
+| UI Automation | `/automation/employees`, `leave`, `forms`, `actions`, `widgets`, `bugs` | yes |
+| API Automation | `/api-testing` | page no, running tests yes |
+| AI Automation | `/ai` | yes |
+| Dashboard | `/quality` (`/framework` redirects here) | view no, load test yes |
+| Docs | `/documentation` | no |
 
-```mermaid
-timeline
-  title Build history
-  Blueprint : Scope and stack chosen
-  v1 : Login and layout
-  UI update : Automation hub
-  AI update : AI tools
-  Secure update : Rate limits
-  v3 : Design system
-  v4 : Footer and API lab
-```
+Home has alternating picture and text sections, a six-step journey and four challenges. The snow tip shows on Home only, for 6 seconds, and stays closed for the tab after you close it. `/future` redirects home.
 
-## 3. Architecture
+## 4. Architecture
 
-Stack: Python, FastAPI, SQLAlchemy, SQLite, Jinja2, plain CSS and JavaScript, Starlette session cookie, Google Gemini over REST. No front-end build step.
+FastAPI, SQLAlchemy, SQLite, Jinja2, plain CSS and JavaScript. No front-end build step.
 
 ```mermaid
 flowchart LR
-  B[Browser or Playwright] --> P[pages.py and ai.py]
-  M[Postman] --> L[lab.py /api/lab]
-  M --> A[auth.py /api/auth]
+  B[Browser] --> P[Pages]
+  UI[Playwright tests] --> B
+  AT[pytest API tests] --> R[REST API]
+  PM[Postman] --> L[Practice lab]
   P --> H[(hrm.db)]
-  A --> H
+  R --> H
   L --> T[(api_lab.db)]
-  P --> J[Jinja templates]
-  P --> G[Gemini API, AI page only]
+  P --> G[Gemini]
+  UI --> J[JUnit report] --> D[Dashboard]
+  AT --> D
 ```
 
-```mermaid
-sequenceDiagram
-  User->>Server: POST /login
-  Server->>Database: find user, check PBKDF2 hash
-  Server-->>User: session cookie, redirect to /automation/employees
-```
+`router.js` fetches the next page and swaps the main content, menu and footer; page scripts must be safe to run again. Effects live in `themes.js` and `motion.js`.
 
-## 4. Design system
+## 5. Data
 
-Direction: calm, product-grade interface. Soft indigo glow at the top, white cards, violet gradient actions, a sticky blurred header and a multi-column footer. All styles live in `app/static/css/app.css`.
+`hrm.db`: users, employees, leave_requests, ai_calls. `api_lab.db`: staff. On Vercel both are in `/tmp`, so data is temporary.
 
-| Token | Light | Dark | Used for |
-|---|---|---|---|
-| `--bg` | #f7f8fc | #0f1120 | page background, inputs |
-| `--card` | #ffffff | #181b2e | cards, header, footer |
-| `--ink` | #171a2b | #eceefa | main text |
-| `--muted` | #5d637e | #a3a8c4 | secondary text |
-| `--line` | #e3e5f0 | #2b2f49 | borders |
-| `--brand` | #5146e5 | #7c72ff | links, gradient start, focus |
-| `--brand2` | #8b3ff0 | #a866ff | gradient end |
-| `--soft` | #efeefd | #26254a | active menu, pills, table head |
-| `--code` | #282c34 | #0a0c16 | code blocks |
+## 6. API
 
-- **Type:** Plus Jakarta Sans 400 to 800 (Segoe UI fallback), body 15.5px/1.65; JetBrains Mono for code. h1 is `clamp(1.9rem,4.5vw,3rem)`.
-- **Shape:** cards 18px radius, inputs and buttons 12px, table 14px, pills and header links fully round.
-- **Width:** content max 72rem, centred.
-- **Motion:** cards that are links lift 3px on hover; reduced-motion preference is respected.
-- **Theme:** follows the operating system (`prefers-color-scheme`); there is no toggle.
-- **Season effects:** a custom header menu (`.theme`, test IDs `theme-select`, `theme-christmas`, `theme-winter`, `theme-summer`, `theme-auto`, `theme-off`) drives `app/static/js/themes.js`. Effects are light and drawn on a canvas with `pointer-events: none`. Christmas: falling snow piles at the bottom; sweeping the mouse along the bottom rolls it into a ball; double-clicking a ball removes it. Winter: six-armed stellar dendrite crystals. Summer: a half sun cut off at the top right, faint glow and a few particles. Auto picks by month and is off under browser automation. There is no snowman.
-- **Responsive:** below 46rem the hub menu stacks above content, header stops being sticky, footer becomes two columns.
+HRM API (used by the API framework). Get a token with `POST /api/auth/login` and `{"username":"admin","password":"admin123"}`, then send `Authorization: Bearer <token>`.
 
-### Header
-Gradient "HRM Hub" wordmark on the left, then Home, UI Automation, API Testing, AI Automation, Documentation, Coming Soon. The current page is a soft violet pill.
-
-### Footer
-Five columns: brand and one-line purpose (double width), Practice, API, Learn, Account. A bottom bar holds "© 2026 HRM Practice Hub. Sample data only." and "Back to top".
-
-### Wireframes
-```text
-+--------------------------------------------------------------+
-| HRM Hub        Home  UI  API  AI  Coming Soon       |  sticky header
-+--------------------------------------------------------------+
-|  +-----------+  +------------------------------------------+ |
-|  | Employees |  | Page title            [status message]   | |  UI hub
-|  | Leave     |  | search row                               | |
-|  | Forms     |  | add/edit form grid                       | |
-|  | Clicks    |  | table                                    | |
-|  | Widgets   |  |                                          | |
-|  | Log out   |  |                                          | |
-|  +-----------+  +------------------------------------------+ |
-+--------------------------------------------------------------+
-| Brand      | Practice | API | Learn | Account                |  footer
-+--------------------------------------------------------------+
-
-Home:  centred hero -> three cards (UI, API, AI)
-AI:    title + calls-left pill -> two form cards -> answer card
-API:   centred hero + download -> two info cards -> endpoint table
-```
-
-## 5. Pages and behaviour
-
-| Route | Login | What happens |
+| Method | Path | Success |
 |---|---|---|
-| `/` | no | Hero, demo account `admin` / `admin123`, three cards |
-| `/login` | no | Wrong details show an error with status 401 |
-| `/logout` | no | Clears session, goes to login |
-| `/dashboard`, `/automation`, `/employees` | yes | Redirect to the employees section |
-| `/automation/employees` | yes | Search, add, edit (`?edit=id`), delete with confirm, sort by name; duplicate email is refused |
-| `/automation/leave` | yes | Request, approve, reject; end date cannot precede start |
-| `/automation/forms` | yes | All input types; submit prints JSON on the page, nothing is uploaded |
-| `/automation/actions` | yes | Click, double, right click, alert, confirm, prompt, 3s delayed and enabled buttons, toast, window, tab, hover, download |
-| `/automation/widgets` | yes | Modal, tabs, accordion, drag and drop, dynamic list, 3s loading, iframe, shadow DOM, scroll box |
-| `/ai` | yes | Two AI tools, copy button on code |
-| `/api-testing` | no | Endpoint guide and collection download |
-| `/future` | no | "Not built yet" |
-| `/docs`, `/redoc` | no | Generated API documentation |
+| GET, POST | `/api/employees` | 200, 201 |
+| GET, PUT, DELETE | `/api/employees/{id}` | 200, 200, 204 |
+| GET, POST | `/api/leave` | 200, 201 |
+| PATCH | `/api/leave/{id}` | 200 |
 
-Version 5: the HRM App header link is removed. Employees and Leave have a "Load sample" button (6 employees, 5 leave requests, duplicates skipped). The add form has an optional custom department. The footer credits the owner and Claude, with GitHub and build-chat links read from `app/site.json` (keys name, github, chat).
+Practice lab base: `/api/lab`. Token: `POST /token` with `lab` / `lab123`, or header `X-API-Key: lab-key-123`. CRUD on `/employees`, plus `POST /reset`. Deliberately broken endpoints are under `/api/lab/buggy`. Interactive docs are at `/docs`.
 
-Version 6: owner is Shashi Srivastava (https://github.com/Shashi-Srivastav). The footer has one bottom bar. `/documentation` shows this file on the site, README.md is this file, and the API Testing page has step-by-step Postman help.
+## 7. Automation frameworks
 
-## 6. Data
-
-```mermaid
-erDiagram
-  EMPLOYEES ||--o{ LEAVE_REQUESTS : has
-  USERS { int id string username string password_hash string role }
-  EMPLOYEES { int id string first_name string last_name string email string department string job_title }
-  LEAVE_REQUESTS { int id int employee_id date start_date date end_date string reason string status }
-  AI_CALLS { int id float at }
-  STAFF { int id string first_name string last_name string email string department int salary }
-```
-
-`hrm.db` holds users, employees (5 seeded), leave requests and AI call times. `api_lab.db` holds only `staff` (6 seeded). Both are created automatically. Deleting an employee also deletes their leave.
-
-## 7. API reference
-
-Lab base: `http://127.0.0.1:8000/api/lab`. Get a token with `POST /token` and body `{"username":"lab","password":"lab123"}`. Writes need `Authorization: Bearer <token>` or `X-API-Key: lab-key-123`. Reads are public. These are practice credentials.
-
-| Method | Path | Success | Errors |
-|---|---|---|---|
-| POST | `/token` | 200 | 401, 422 |
-| GET | `/employees` | 200 | 422 |
-| GET | `/employees/{id}` | 200 | 404 |
-| POST | `/employees` | 201 + Location | 401, 409, 422 |
-| PUT | `/employees/{id}` | 200 | 401, 404, 409, 422 |
-| PATCH | `/employees/{id}` | 200 | 400, 401, 404, 409, 422 |
-| DELETE | `/employees/{id}` | 204 | 401, 404 |
-| POST | `/reset` | 200 | 401 |
-
-List parameters: `search`, `department`, `sort` (id, first_name, salary), `order` (asc, desc), `page` (from 1), `limit` (1 to 50). The total is in the body and in `X-Total-Count`. Body fields: first_name, last_name, email, department (QA, IT, HR, Sales, Finance), salary (0 to 10000000). Unknown fields are rejected.
-
-Separate HRM auth: `POST /api/auth/login` and `POST /api/auth/logout` (204), using the HRM user.
-
-The Postman collection has 12 ordered requests: token, reset, filtered list, create, duplicate, get, PUT, PATCH, invalid, no auth, delete, get deleted. Running it resets lab data.
-
-## 8. AI section
-
-Model `gemini-3.5-flash-lite` (override with `GEMINI_MODEL` in `.env`). Key: `GEMINI_API_KEY` in `.env`. Output is a draft for a person to check; the app does not run generated scripts. Without a key, a message says so and no call is made.
-
-```mermaid
-flowchart TD
-  S[Submit] --> V{Logged in, token valid, 1-2000 chars?}
-  V -- no --> R[Redirect]
-  V -- yes --> K{Key set?}
-  K -- no --> N[Explain how to add it]
-  K -- yes --> C{Cached?}
-  C -- yes --> D[Show saved answer]
-  C -- no --> L{Free lock, under 20 per 24h, 15s gap?}
-  L -- no --> W[Show reason]
-  L -- yes --> G[Record call, ask Gemini] --> H[Escape, then format Markdown]
-```
-
-## 9. Security and limits
-
-- Passwords are salted PBKDF2 hashes. Session cookie is `SameSite=strict`.
-- The AI form has a page token. Limits are enforced on the server and survive restarts.
-- AI output and input are HTML-escaped before formatting.
-- The app limits cannot protect a leaked key; keep billing off for practice.
-- Not production ready: demo passwords, in-memory API tokens and cache, no login rate limit, HRM forms rely on the SameSite cookie, the app assumes one server process.
-- A random session secret is made at each start unless the `SECRET_KEY` environment variable is set, so a restart or reload logs you out. The app does not load `SECRET_KEY` from `.env`.
-
-## 10. Testing and status
-
-| Area | Checked | Not checked |
+| | UI | API |
 |---|---|---|
-| Pages, login, employee and leave actions | automated requests | manual browser clicks of every widget |
-| AI limits and formatting | fake AI reply | a real Gemini call by the assistant |
-| API lab | Newman: 12 requests, 29 assertions, 0 failures | Postman desktop app |
-| Design | owner liked v3 | assistant has not viewed it in a browser |
+| Folder | `automation/` | `api_automation/` |
+| Tools | pytest, Playwright, Page Object Model | pytest, requests |
+| Tests | 30 (22 functional, 8 planted bugs) | 16 (13 functional, 3 planted bugs) |
+| Run | `.\automation\run.ps1` | Run button, or `.\api_automation\run.ps1` with the app running |
+| Output | HTML, JUnit, screenshots, traces, `defects.md` | HTML and JUnit per section, run history |
 
-**Not built yet (roadmap, from the blueprint):** Playwright UI tests with Page Object Model, pytest API tests, GitHub Actions, README screenshots, online deployment, Coming Soon content, HRM employee and leave REST API. Building the Playwright tests is the most useful next step for interviews.
+Planted bug tests are meant to fail. UI tests also run in GitHub Actions. To add an API feature, add its route and `api_automation/tests/test_<name>.py`; the section appears automatically.
 
-## 11. Run, rebuild and extend
+## 8. Dashboard
+
+| Chart | X axis | Y axis |
+|---|---|---|
+| UI tests by area | area | tests |
+| Latest API results | section | tests |
+| API runs over time | run | tests |
+| Response time of each request | request number | milliseconds |
+| Spread of response times | time range | requests |
+| Load tests compared | run and users | 95th percentile ms |
+| Slowest UI tests | rank | seconds |
+
+The load test calls `GET /api/lab/employees` with 1 to 20 users and 10 to 200 requests. Without local results the dashboard shows a recorded sample, labelled as such.
+
+## 9. AI
+
+Gemini (`gemini-3.5-flash-lite`, changeable with `GEMINI_MODEL`). Put `GEMINI_API_KEY` in `.env`. Limits: 20 calls in 24 hours, 15 seconds apart, one at a time, 2,000 characters. AI is off on Vercel. Output is a draft to check.
+
+## 10. Security and limits
+
+- Passwords are salted PBKDF2 hashes. Login lasts 30 days. The AI, test run and load test requests need a page token.
+- The session key comes from `SECRET_KEY`, or `.secret_key` locally. Vercel needs `SECRET_KEY`.
+- Demo logins are public. This is a practice app, not production software.
+- HRM API tokens are held in memory, so they can fail on Vercel. Test runs and load tests work only locally.
+
+## 11. Run and publish
 
 ```powershell
-cd "<your project folder>"
-python -m venv .venv          # first time only
-.venv\Scripts\activate
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-Open http://127.0.0.1:8000. Do not move a `.venv`; delete and recreate it.
+Pushing to GitHub deploys to Vercel automatically.
 
-**Rebuild from this file:** create each file in section 12 at its path, then add empty `app/__init__.py` and `app/routers/__init__.py`, and run the commands above.
+## 12. Notes for AI assistants
 
-**Add a section:** add a router (include it in `main.py`), a template extending `base.html`, a header entry and a footer link, reuse the classes `.hero`, `.cards`, `.card`, `.pill`, `.scroll`, give each control a `data-testid`, then update this file.
+- Treat this file and the code as the source of truth. Explain simply.
+- Keep names, design and `data-testid` values unless asked. Do not fix planted bugs.
+- Give ready-to-paste PowerShell that applies changes **locally only**. Do not give git push or deploy commands; the owner publishes manually.
+- Never print keys or commit `.env`. Say what was tested and what was not.
 
-### Code size by type (lines)
+## 13. Source code
 
-```mermaid
-pie showData
-  "Python" : 1123
-  "HTML" : 349
-  "JSON" : 377
-  "CSS" : 77
-  "JavaScript" : 178
-```
-
-### Test ID patterns in the templates
-
-Values with `{{ }}` are filled in per row or item.
-
-`accordion`, `action-result`, `add-item`, `ai-left`, `ai-result`, `ai-source`, `ai-title`, `ai-{{ id }}-input`, `ai-{{ id }}-run`, `api-title`, `autosuggest`, `btn-target`, `btn-{{ id }}`, `bug-all`, `bug-count`, `bug-count-btn`, `bug-email`, `bug-email-btn`, `bug-email-msg`, `bug-item-{{ i }}`, `bug-label`, `bug-list`, `bug-password`, `bug-save`, `bug-save-msg`, `bug-sort-btn`, `bug-total`, `check-{{ c|lower }}`, `credits`, `date`, `delayed`, `delete-{{ e.id }}`, `disabled`, `docs-title`, `download`, `download-collection`, `download-docs`, `drag`, `drop`, `dropdown`, `edit-{{ e.id }}`, `emp-custom-department`, `emp-department`, `emp-save`, `emp-{{ f }}`, `employee-row`, `employee-table`, `form-reset`, `form-result`, `form-submit`, `home-login`, `home-logout`, `home-open`, `hover`, `iframe`, `item-list`, `leave-employee`, `leave-end`, `leave-reason`, `leave-row`, `leave-start`, `leave-submit`, `leave-table`, `load`, `load-result`, `load-sample-employees`, `load-sample-leave`, `login-error`, `login-password`, `login-submit`, `login-username`, `logout`, `menu-{{ key }}`, `message`, `modal`, `modal-close`, `modal-open`, `multiselect`, `nav-login`, `nav-logout`, `nav-{{ id }}`, `new-tab`, `number`, `owner-github`, `page-title`, `password`, `radio-{{ loop.index }}`, `readonly`, `remove-item`, `scroll-box`, `search-button`, `search-input`, `search-reset`, `shadow-host`, `shadow-input`, `slider`, `sort-name`, `status-{{ l.id }}`, `tab-1`, `tab-2`, `tab-panel`, `text`, `textarea`, `theme-auto`, `theme-christmas`, `theme-off`, `theme-select`, `theme-summer`, `theme-winter`, `tooltip`, `upload`, `{{ s }}-{{ l.id }}`
-
-## 12. Source code
+Generated data files (`app/framework.json`, `app/quality_snapshot.json`) are left out.
 
 ### FILE: requirements.txt
 
@@ -289,6 +138,9 @@ jinja2
 python-multipart
 itsdangerous
 python-dotenv
+pytest
+pytest-html
+requests
 ~~~~
 
 ### FILE: .gitignore
@@ -300,6 +152,9 @@ __pycache__/
 .env
 .secret_key
 reports/
+
+.env.local
+.vercel/
 ~~~~
 
 ### FILE: .vercelignore
@@ -314,16 +169,213 @@ reports/
 automation/
 ~~~~
 
-### FILE: app/static/favicon.svg
+### FILE: api_automation/conftest.py
 
 ~~~~
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#5146e5"/><stop offset="1" stop-color="#8b3ff0"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g)"/><path d="M17 16v32M17 32h30M47 16v32" stroke="#fff" stroke-width="8" stroke-linecap="round"/></svg>
+import os, uuid
+
+import pytest
+import requests
+
+BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:8000")
+
+
+class Client:
+    def __init__(self, token=None):
+        self.session = requests.Session()
+        if token:
+            self.session.headers["Authorization"] = f"Bearer {token}"
+
+    def call(self, method, path, **kwargs):
+        return self.session.request(method, BASE_URL + path, timeout=10, **kwargs)
+
+
+@pytest.fixture(scope="session")
+def anonymous():
+    return Client()
+
+
+@pytest.fixture(scope="session")
+def api():
+    login = {"username": os.getenv("HRM_USER", "admin"), "password": os.getenv("HRM_PASSWORD", "admin123")}
+    response = Client().call("POST", "/api/auth/login", json=login)
+    assert response.status_code == 200, response.text
+    return Client(response.json()["token"])
+
+
+def employee_body():
+    tag = uuid.uuid4().hex[:8]
+    return {"first_name": "Api", "last_name": tag, "email": f"api.{tag}@test.local",
+            "department": "QA", "job_title": "Tester"}
+
+
+@pytest.fixture
+def employee(api):
+    """A new employee for one test, deleted afterwards."""
+    response = api.call("POST", "/api/employees", json=employee_body())
+    assert response.status_code == 201, response.text
+    yield response.json()
+    api.call("DELETE", f"/api/employees/{response.json()['id']}")
 ~~~~
 
-### FILE: .env.example
+### FILE: api_automation/tests/test_auth.py
 
 ~~~~
-SECRET_KEY=change-me
+def test_login_returns_token(api):
+    """Valid login gives a Bearer token that works"""
+    assert api.call("GET", "/api/employees").status_code == 200
+
+
+def test_wrong_password(anonymous):
+    """Wrong password is refused with 401"""
+    body = {"username": "admin", "password": "wrong"}
+    assert anonymous.call("POST", "/api/auth/login", json=body).status_code == 401
+
+
+def test_no_token(anonymous):
+    """A request without a token is refused with 401"""
+    assert anonymous.call("GET", "/api/employees").status_code == 401
+~~~~
+
+### FILE: api_automation/tests/test_employees.py
+
+~~~~
+from conftest import employee_body
+
+
+def test_create(api, employee):
+    """Create returns the saved employee"""
+    assert api.call("GET", f"/api/employees/{employee['id']}").json() == employee
+
+
+def test_update(api, employee):
+    """Update changes the job title"""
+    response = api.call("PUT", f"/api/employees/{employee['id']}", json={**employee, "job_title": "Lead"})
+    assert response.status_code == 200 and response.json()["job_title"] == "Lead"
+
+
+def test_delete(api, employee):
+    """Delete returns 204 and the record is gone"""
+    path = f"/api/employees/{employee['id']}"
+    assert api.call("DELETE", path).status_code == 204
+    assert api.call("GET", path).status_code == 404
+
+
+def test_duplicate_email(api, employee):
+    """A repeated email is refused with 409"""
+    body = {**employee_body(), "email": employee["email"]}
+    assert api.call("POST", "/api/employees", json=body).status_code == 409
+
+
+def test_invalid_body(api):
+    """Missing fields are refused with 422"""
+    assert api.call("POST", "/api/employees", json={"first_name": "x"}).status_code == 422
+
+
+def test_every_live_employee(api):
+    """Every employee currently in the app can be read by id"""
+    for row in api.call("GET", "/api/employees").json():
+        assert api.call("GET", f"/api/employees/{row['id']}").json() == row
+~~~~
+
+### FILE: api_automation/tests/test_leave.py
+
+~~~~
+import pytest
+
+
+def request_leave(api, employee, start="2027-03-01", end="2027-03-02"):
+    body = {"employee_id": employee["id"], "start_date": start, "end_date": end, "reason": "API test"}
+    return api.call("POST", "/api/leave", json=body)
+
+
+def test_request(api, employee):
+    """A new leave request starts as pending"""
+    response = request_leave(api, employee)
+    assert response.status_code == 201 and response.json()["status"] == "pending"
+
+
+def test_approve(api, employee):
+    """A request can be approved"""
+    key = request_leave(api, employee).json()["id"]
+    assert api.call("PATCH", f"/api/leave/{key}", json={"status": "approved"}).json()["status"] == "approved"
+
+
+def test_reject(api, employee):
+    """A request can be rejected"""
+    key = request_leave(api, employee).json()["id"]
+    assert api.call("PATCH", f"/api/leave/{key}", json={"status": "rejected"}).json()["status"] == "rejected"
+
+
+def test_bad_dates(api, employee):
+    """End date before start date is refused with 422"""
+    assert request_leave(api, employee, "2027-03-05", "2027-03-01").status_code == 422
+~~~~
+
+### FILE: api_automation/tests/test_planted_bugs.py
+
+~~~~
+def test_salary_type(anonymous):
+    """Lab bug: salary should be a number (expected to fail)"""
+    assert isinstance(anonymous.call("GET", "/api/lab/buggy/employees/1").json()["salary"], int)
+
+
+def test_missing_is_404(anonymous):
+    """Lab bug: a missing employee should give 404 (expected to fail)"""
+    assert anonymous.call("GET", "/api/lab/buggy/employees/9999").status_code == 404
+
+
+def test_create_is_201(anonymous):
+    """Lab bug: create should return 201 (expected to fail)"""
+    assert anonymous.call("POST", "/api/lab/buggy/employees", json={"salary": 1}).status_code == 201
+~~~~
+
+### FILE: app/auth.py
+
+~~~~
+import hashlib, hmac, os, secrets
+
+tokens: dict[str, str] = {}  # API tokens, cleared when the server restarts
+
+
+def hash_password(password: str, salt: bytes | None = None) -> str:
+    salt = salt or os.urandom(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 100_000)
+    return salt.hex() + ":" + digest.hex()
+
+
+def check_password(password: str, stored: str) -> bool:
+    salt = bytes.fromhex(stored.split(":")[0])
+    return hmac.compare_digest(hash_password(password, salt), stored)
+
+
+def new_token(username: str) -> str:
+    token = secrets.token_hex(16)
+    tokens[token] = username
+    return token
+~~~~
+
+### FILE: app/database.py
+
+~~~~
+import os
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
+
+# Vercel only allows writing under /tmp, and that data is temporary.
+DATA = "/tmp/" if os.getenv("VERCEL") else ""
+engine = create_engine(f"sqlite:///{DATA}hrm.db", connect_args={"check_same_thread": False})
+SessionLocal = sessionmaker(bind=engine)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def get_db():
+    with SessionLocal() as db:
+        yield db
 ~~~~
 
 ### FILE: app/main.py
@@ -335,7 +387,7 @@ from fastapi import FastAPI
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
-from .routers import ai, auth, lab, pages
+from .routers import ai, api_runner, auth, hrm_api, lab, pages, quality
 from .seed import seed
 
 seed()
@@ -371,32 +423,12 @@ async def security_headers(request, call_next):
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 app.include_router(lab.router)
+app.include_router(hrm_api.router)
+app.include_router(api_runner.router)
+app.include_router(quality.router)
 app.include_router(auth.router)
 app.include_router(pages.router)
 app.include_router(ai.router)
-~~~~
-
-### FILE: app/database.py
-
-~~~~
-import os
-
-from sqlalchemy import create_engine
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
-
-# Vercel only allows writing under /tmp, and that data is temporary.
-DATA = "/tmp/" if os.getenv("VERCEL") else ""
-engine = create_engine(f"sqlite:///{DATA}hrm.db", connect_args={"check_same_thread": False})
-SessionLocal = sessionmaker(bind=engine)
-
-
-class Base(DeclarativeBase):
-    pass
-
-
-def get_db():
-    with SessionLocal() as db:
-        yield db
 ~~~~
 
 ### FILE: app/models.py
@@ -434,305 +466,6 @@ class LeaveRequest(Base):
     end_date: Mapped[date]
     reason: Mapped[str]
     status: Mapped[str] = mapped_column(default="pending")
-~~~~
-
-### FILE: app/auth.py
-
-~~~~
-import hashlib, hmac, os, secrets
-
-tokens: dict[str, str] = {}  # API tokens, cleared when the server restarts
-
-
-def hash_password(password: str, salt: bytes | None = None) -> str:
-    salt = salt or os.urandom(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 100_000)
-    return salt.hex() + ":" + digest.hex()
-
-
-def check_password(password: str, stored: str) -> bool:
-    salt = bytes.fromhex(stored.split(":")[0])
-    return hmac.compare_digest(hash_password(password, salt), stored)
-
-
-def new_token(username: str) -> str:
-    token = secrets.token_hex(16)
-    tokens[token] = username
-    return token
-~~~~
-
-### FILE: app/seed.py
-
-~~~~
-from .auth import hash_password
-from .database import Base, SessionLocal, engine
-from .models import Employee, User
-
-PEOPLE = [("Asha", "Rao", "QA", "Tester"), ("Ben", "Cole", "HR", "Recruiter"),
-          ("Chen", "Li", "IT", "Developer"), ("Dina", "Shah", "Sales", "Executive"),
-          ("Evan", "Moss", "Finance", "Analyst")]
-
-
-def seed():
-    Base.metadata.create_all(engine)
-    with SessionLocal() as db:
-        if db.query(User).first():
-            return
-        db.add(User(username="admin", password_hash=hash_password("admin123")))
-        for first, last, dept, title in PEOPLE:
-            db.add(Employee(first_name=first, last_name=last, department=dept,
-                            job_title=title, email=f"{first.lower()}@example.com"))
-        db.commit()
-~~~~
-
-### FILE: app/routers/pages.py
-
-~~~~
-import json
-import time
-from datetime import date
-from pathlib import Path
-from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import RedirectResponse
-from fastapi.templating import Jinja2Templates
-from sqlalchemy.orm import Session
-from ..auth import check_password
-from ..database import get_db
-from ..models import Employee, LeaveRequest, User
-
-router = APIRouter(include_in_schema=False)
-templates = Jinja2Templates(directory="app/templates")
-
-
-def site():
-    """Owner details for the footer. Only https links are shown."""
-    try:
-        data = json.loads(Path("app/site.json").read_text(encoding="utf-8-sig"))
-    except (OSError, ValueError):
-        data = {}
-    return {k: v if k == "name" or str(v).startswith("https://") else "" for k, v in data.items()}
-
-
-templates.env.globals["site"] = site
-
-SAMPLE_PEOPLE = [("Aarav", "Sharma", "QA", "Test Engineer"), ("Meera", "Kapoor", "HR", "HR Executive"),
-                 ("Kabir", "Singh", "IT", "Developer"), ("Isha", "Verma", "Sales", "Sales Lead"),
-                 ("Rohan", "Das", "Finance", "Accountant"), ("Nisha", "Paul", "QA", "SDET")]
-
-SECTIONS = {"employees": "Employees", "leave": "Leave", "forms": "Form controls",
-            "actions": "Clicks and alerts", "widgets": "Advanced widgets",
-            "bugs": "Bugs and defects"}
-
-
-def page(request, name, status=200, **data):
-    return templates.TemplateResponse(request, name, data, status_code=status)
-
-
-def go(url):
-    return RedirectResponse(url, 303)
-
-
-@router.get("/")
-def home(request: Request):
-    return page(request, "home.html")
-
-
-@router.get("/login")
-def login_form(request: Request):
-    if "user" in request.session:
-        return go("/automation/employees")
-    return page(request, "login.html")
-
-
-FAILS: list[float] = []  # recent wrong passwords
-
-
-@router.post("/login")
-def login(request: Request, username: str = Form(""), password: str = Form(""),
-          db: Session = Depends(get_db)):
-    FAILS[:] = [t for t in FAILS if time.time() - t < 60]
-    if len(FAILS) >= 10:
-        return page(request, "login.html", 429, error="Too many attempts. Wait one minute.")
-    user = db.query(User).filter_by(username=username).first()
-    if not user or not check_password(password, user.password_hash):
-        FAILS.append(time.time())
-        return page(request, "login.html", 401, error="Wrong username or password.")
-    request.session["user"] = user.username
-    return go("/automation/employees")
-
-
-@router.get("/logout")
-def logout(request: Request):
-    request.session.clear()
-    return go("/login")
-
-
-@router.get("/dashboard")
-@router.get("/automation")
-@router.get("/employees")
-def shortcut():
-    return go("/automation/employees")
-
-
-@router.get("/leave")
-def leave_shortcut():
-    return go("/automation/leave")
-
-
-@router.get("/automation/{section}")
-def hub(request: Request, section: str, q: str = "", edit: int = 0, msg: str = "",
-        db: Session = Depends(get_db)):
-    if "user" not in request.session:
-        return go("/login")
-    if section not in SECTIONS:
-        return go("/automation/employees")
-    people = db.query(Employee).all()
-    shown = [e for e in people
-             if q.lower() in f"{e.first_name} {e.last_name} {e.department}".lower()]
-    return page(request, "hub.html", section=section, sections=SECTIONS, q=q, msg=msg,
-                employees=shown, names={e.id: f"{e.first_name} {e.last_name}" for e in people},
-                editing=db.get(Employee, edit) if edit else None,
-                leaves=db.query(LeaveRequest).all())
-
-
-@router.post("/automation/employees")
-def save_employee(request: Request, id: int = Form(0), first_name: str = Form(...),
-                  last_name: str = Form(...), email: str = Form(...),
-                  department: str = Form(...), job_title: str = Form(...),
-                  custom_department: str = Form(""),
-                  db: Session = Depends(get_db)):
-    if "user" not in request.session:
-        return go("/login")
-    other = db.query(Employee).filter_by(email=email).first()
-    if other and other.id != id:
-        return go("/automation/employees?msg=Email already exists")
-    e = db.get(Employee, id) if id else Employee()
-    if not e:
-        return go("/automation/employees?msg=Employee not found")
-    e.first_name, e.last_name, e.email = first_name, last_name, email
-    e.department, e.job_title = custom_department.strip() or department, job_title
-    db.add(e)
-    db.commit()
-    return go("/automation/employees?msg=Employee saved")
-
-
-def add_sample_people(db: Session) -> int:
-    added = 0
-    for first, last, dept, title in SAMPLE_PEOPLE:
-        email = f"{first}.{last}@sample.test".lower()
-        if not db.query(Employee).filter_by(email=email).first():
-            db.add(Employee(first_name=first, last_name=last, email=email,
-                            department=dept, job_title=title))
-            added += 1
-    db.commit()
-    return added
-
-
-@router.post("/automation/employees/sample")
-def sample_employees(request: Request, db: Session = Depends(get_db)):
-    if "user" not in request.session:
-        return go("/login")
-    return go(f"/automation/employees?msg={add_sample_people(db)} sample employees added")
-
-
-@router.post("/automation/leave/sample")
-def sample_leave(request: Request, db: Session = Depends(get_db)):
-    if "user" not in request.session:
-        return go("/login")
-    if not db.query(Employee).first():
-        add_sample_people(db)
-    people = db.query(Employee).limit(5).all()
-    reasons = ["Family function", "Medical appointment", "Vacation", "Exam", "Personal work"]
-    for i, (person, reason) in enumerate(zip(people, reasons)):
-        if not db.query(LeaveRequest).filter_by(employee_id=person.id, reason=reason).first():
-            db.add(LeaveRequest(employee_id=person.id, reason=reason,
-                                start_date=date(2027, 1, 4 + i), end_date=date(2027, 1, 5 + i)))
-    db.commit()
-    return go("/automation/leave?msg=Sample leave requests loaded")
-
-
-@router.post("/automation/employees/{emp_id}/delete")
-def delete_employee(request: Request, emp_id: int, db: Session = Depends(get_db)):
-    if "user" not in request.session:
-        return go("/login")
-    db.query(LeaveRequest).filter_by(employee_id=emp_id).delete()
-    db.query(Employee).filter_by(id=emp_id).delete()
-    db.commit()
-    return go("/automation/employees?msg=Employee deleted")
-
-
-@router.post("/automation/leave")
-def add_leave(request: Request, employee_id: int = Form(...), start_date: date = Form(...),
-              end_date: date = Form(...), reason: str = Form(...),
-              db: Session = Depends(get_db)):
-    if "user" not in request.session:
-        return go("/login")
-    if end_date < start_date:
-        return go("/automation/leave?msg=End date is before start date")
-    db.add(LeaveRequest(employee_id=employee_id, start_date=start_date,
-                        end_date=end_date, reason=reason))
-    db.commit()
-    return go("/automation/leave?msg=Leave requested")
-
-
-@router.post("/automation/leave/{leave_id}/{status}")
-def set_leave(request: Request, leave_id: int, status: str, db: Session = Depends(get_db)):
-    if "user" not in request.session:
-        return go("/login")
-    item = db.get(LeaveRequest, leave_id)
-    if item and status in ("approved", "rejected"):
-        item.status = status
-        db.commit()
-    return go("/automation/leave?msg=Leave updated")
-
-
-@router.get("/documentation")
-def documentation(request: Request):
-    return page(request, "documentation.html")
-
-
-@router.get("/future")
-def soon(request: Request):
-    return page(request, "soon.html")
-~~~~
-
-### FILE: app/routers/auth.py
-
-~~~~
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel
-from sqlalchemy.orm import Session
-from ..auth import check_password, new_token, tokens
-from ..database import get_db
-from ..models import User
-
-router = APIRouter(prefix="/api/auth", tags=["auth"])
-bearer = HTTPBearer(auto_error=False)
-
-
-class Login(BaseModel):
-    username: str
-    password: str
-
-
-def require_token(cred: HTTPAuthorizationCredentials | None = Depends(bearer)) -> str:
-    if not cred or cred.credentials not in tokens:
-        raise HTTPException(401, "Not logged in")
-    return cred.credentials
-
-
-@router.post("/login")
-def login(body: Login, db: Session = Depends(get_db)):
-    user = db.query(User).filter_by(username=body.username).first()
-    if not user or not check_password(body.password, user.password_hash):
-        raise HTTPException(401, "Wrong username or password")
-    return {"token": new_token(user.username)}
-
-
-@router.post("/logout", status_code=204)
-def logout(token: str = Depends(require_token)):
-    tokens.pop(token, None)
 ~~~~
 
 ### FILE: app/routers/ai.py
@@ -856,9 +589,13 @@ def generate(prompt: str) -> tuple[str, str]:
 
 
 def view(request: Request, **data):
+    hours = [0] * 24  # real calls per hour, oldest first
+    for at in usage():
+        hours[23 - min(23, int((time.time() - at) // 3600))] += 1
     token = request.session.setdefault("csrf", secrets.token_hex(16))
     return page(request, "ai.html", csrf=token, left=max(DAILY_LIMIT - len(usage()), 0),
-                limit=DAILY_LIMIT, max_input=MAX_INPUT, **data)
+                limit=DAILY_LIMIT, max_input=MAX_INPUT, hours=hours, peak=max(hours + [1]),
+                online=bool(os.getenv("VERCEL")), **data)
 
 
 @router.get("/ai")
@@ -877,6 +614,263 @@ def ai_run(request: Request, tool: str = Form(""), text: str = Form(""), csrf: s
         return RedirectResponse("/ai", 303)
     source, answer = generate(PROMPTS[tool] + text.strip())
     return view(request, tool=tool, text=text, source=source, result=to_html(answer))
+~~~~
+
+### FILE: app/routers/api_runner.py
+
+~~~~
+"""Runs the API framework from the web page. Only known test files can be run."""
+import ast, json, os, secrets, subprocess, sys, threading, time
+from pathlib import Path
+from xml.etree import ElementTree
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
+
+from ..database import get_db
+from ..models import Employee, LeaveRequest
+
+router = APIRouter(prefix="/api-testing", include_in_schema=False)
+ROOT = Path("api_automation")
+REPORTS = ROOT / "reports"
+HISTORY = REPORTS / "history.json"
+lock = threading.Lock()
+state = {"running": None, "results": {}, "error": ""}
+
+
+def catalog():
+    """Every tests/test_*.py file is a section; docstrings are the scenarios."""
+    found = {}
+    for file in sorted(ROOT.glob("tests/test_*.py")):
+        tree = ast.parse(file.read_text(encoding="utf-8"))
+        found[file.stem[5:]] = [{"name": n.name, "title": ast.get_docstring(n) or n.name}
+                                for n in tree.body if isinstance(n, ast.FunctionDef) and n.name.startswith("test_")]
+    return found
+
+
+def execute(sections, base_url):
+    try:
+        for name in sections:
+            state["running"] = name
+            REPORTS.mkdir(exist_ok=True)
+            xml = REPORTS / f"{name}.xml"
+            xml.unlink(missing_ok=True)
+            done = subprocess.run(
+                [sys.executable, "-m", "pytest", "-c", str(ROOT / "pytest.ini"), "--rootdir", str(ROOT),
+                 str(ROOT / "tests" / f"test_{name}.py"), "-q", "-p", "no:cacheprovider",
+                 f"--junitxml={xml}", f"--html={REPORTS / (name + '.html')}", "--self-contained-html"],
+                env={**os.environ, "BASE_URL": base_url}, capture_output=True, text=True, timeout=120)
+            if not xml.exists():
+                state["error"] = (done.stdout + done.stderr)[-600:]
+                continue
+            rows = []
+            for case in ElementTree.parse(xml).iter("testcase"):
+                bad = case.find("failure")
+                bad = case.find("error") if bad is None else bad
+                rows.append({"name": case.get("name"), "time": round(float(case.get("time", 0)), 2),
+                             "message": "" if bad is None else (bad.get("message") or "")[:300],
+                             "status": "passed" if bad is None else "failed"})
+            state["results"][name] = {"rows": rows, "at": time.strftime("%H:%M:%S")}
+            past = json.loads(HISTORY.read_text()) if HISTORY.exists() else []
+            passed = sum(r["status"] == "passed" for r in rows)
+            past.append({"at": time.strftime("%d %b %H:%M"), "section": name, "passed": passed, "failed": len(rows) - passed})
+            HISTORY.write_text(json.dumps(past[-200:]))
+    except Exception as error:
+        state["error"] = str(error)[:600]
+    finally:
+        state["running"] = None
+        lock.release()
+
+
+def signed_in(request: Request):
+    if "user" not in request.session:
+        raise HTTPException(401, "Log in first")
+
+
+@router.get("/status", dependencies=[Depends(signed_in)])
+def status(request: Request, db: Session = Depends(get_db)):
+    people = db.query(Employee).all()
+    names = {e.id: f"{e.first_name} {e.last_name}" for e in people}
+    return {**state, "catalog": catalog(), "csrf": request.session.setdefault("csrf", secrets.token_hex(16)),
+            "data": {"employees": [f"#{e.id} {names[e.id]} · {e.department}" for e in people],
+                     "leave": [f"#{x.id} {names.get(x.employee_id)} · {x.status}" for x in db.query(LeaveRequest)]}}
+
+
+@router.post("/run/{section}", dependencies=[Depends(signed_in)], status_code=202)
+def run(section: str, request: Request, x_csrf: str = Header("")):
+    if os.getenv("VERCEL"):
+        raise HTTPException(503, "Running tests is available on your computer only")
+    if not x_csrf or x_csrf != request.session.get("csrf"):
+        raise HTTPException(403, "Refresh the page")
+    known = list(catalog())
+    if section != "all" and section not in known:
+        raise HTTPException(404, "Unknown section")
+    if not lock.acquire(blocking=False):
+        raise HTTPException(409, "A run is already in progress")
+    state["error"] = ""
+    state["running"] = section
+    threading.Thread(target=execute, args=(known if section == "all" else [section], str(request.base_url).rstrip("/")),
+                     daemon=True).start()
+    return {"started": section}
+
+
+@router.get("/report/{section}", dependencies=[Depends(signed_in)])
+def report(section: str):
+    path = REPORTS / f"{section}.html"
+    if section not in catalog() or not path.exists():
+        raise HTTPException(404, "Run this section first")
+    return FileResponse(path)
+~~~~
+
+### FILE: app/routers/auth.py
+
+~~~~
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+from ..auth import check_password, new_token, tokens
+from ..database import get_db
+from ..models import User
+
+router = APIRouter(prefix="/api/auth", tags=["auth"])
+bearer = HTTPBearer(auto_error=False)
+
+
+class Login(BaseModel):
+    username: str
+    password: str
+
+
+def require_token(cred: HTTPAuthorizationCredentials | None = Depends(bearer)) -> str:
+    if not cred or cred.credentials not in tokens:
+        raise HTTPException(401, "Not logged in")
+    return cred.credentials
+
+
+@router.post("/login")
+def login(body: Login, db: Session = Depends(get_db)):
+    user = db.query(User).filter_by(username=body.username).first()
+    if not user or not check_password(body.password, user.password_hash):
+        raise HTTPException(401, "Wrong username or password")
+    return {"token": new_token(user.username)}
+
+
+@router.post("/logout", status_code=204)
+def logout(token: str = Depends(require_token)):
+    tokens.pop(token, None)
+~~~~
+
+### FILE: app/routers/hrm_api.py
+
+~~~~
+"""REST API over the same data as the UI pages (hrm.db)."""
+from datetime import date
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from ..database import get_db
+from ..models import Employee, LeaveRequest
+from .auth import require_token
+
+router = APIRouter(prefix="/api", tags=["HRM API"], dependencies=[Depends(require_token)])
+
+
+class EmployeeIn(BaseModel):
+    first_name: str = Field(min_length=1, max_length=50)
+    last_name: str = Field(min_length=1, max_length=50)
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+$", max_length=100)
+    department: str = Field(min_length=1, max_length=40)
+    job_title: str = Field(min_length=1, max_length=60)
+
+
+class LeaveIn(BaseModel):
+    employee_id: int
+    start_date: date
+    end_date: date
+    reason: str = Field(min_length=1, max_length=200)
+
+
+class Decision(BaseModel):
+    status: Literal["approved", "rejected"]
+
+
+def out(row):
+    return {c.name: getattr(row, c.name) for c in row.__table__.columns}
+
+
+def find(db, model, key):
+    row = db.get(model, key)
+    if not row:
+        raise HTTPException(404, "Not found")
+    return row
+
+
+def save_employee(db, row, body):
+    other = db.query(Employee).filter_by(email=body.email).first()
+    if other and other.id != row.id:
+        raise HTTPException(409, "Email already exists")
+    for key, value in body.model_dump().items():
+        setattr(row, key, value)
+    db.add(row)
+    db.commit()
+    return out(row)
+
+
+@router.get("/employees")
+def employees(db: Session = Depends(get_db)):
+    return [out(e) for e in db.query(Employee)]
+
+
+@router.get("/employees/{key}")
+def employee(key: int, db: Session = Depends(get_db)):
+    return out(find(db, Employee, key))
+
+
+@router.post("/employees", status_code=201)
+def add_employee(body: EmployeeIn, db: Session = Depends(get_db)):
+    return save_employee(db, Employee(), body)
+
+
+@router.put("/employees/{key}")
+def edit_employee(key: int, body: EmployeeIn, db: Session = Depends(get_db)):
+    return save_employee(db, find(db, Employee, key), body)
+
+
+@router.delete("/employees/{key}", status_code=204)
+def remove_employee(key: int, db: Session = Depends(get_db)):
+    row = find(db, Employee, key)
+    db.query(LeaveRequest).filter_by(employee_id=key).delete()
+    db.delete(row)
+    db.commit()
+
+
+@router.get("/leave")
+def leave(db: Session = Depends(get_db)):
+    return [out(x) for x in db.query(LeaveRequest)]
+
+
+@router.post("/leave", status_code=201)
+def add_leave(body: LeaveIn, db: Session = Depends(get_db)):
+    find(db, Employee, body.employee_id)
+    if body.end_date < body.start_date:
+        raise HTTPException(422, "End date is before start date")
+    row = LeaveRequest(**body.model_dump())
+    db.add(row)
+    db.commit()
+    return out(row)
+
+
+@router.patch("/leave/{key}")
+def decide(key: int, body: Decision, db: Session = Depends(get_db)):
+    row = find(db, LeaveRequest, key)
+    row.status = body.status
+    db.commit()
+    return out(row)
 ~~~~
 
 ### FILE: app/routers/lab.py
@@ -1092,236 +1086,1200 @@ def bug_delete(emp_id: int):
 router.include_router(api)
 ~~~~
 
-### FILE: app/templates/base.html
+### FILE: app/routers/pages.py
 
 ~~~~
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>HRM Practice Hub</title>
-  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
-  <link rel="stylesheet" href="/static/css/app.css?v=8">
-</head>
-<body>
-  <nav>
-    <b class="brand">HRM Hub</b>
-    {% set path = request.url.path %}
-    {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/documentation','docs','Documentation','/documentation'), ('/future','future','Coming Soon','/future')] %}
-    <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
-    {% if request.session.user %}<a href="/logout" data-testid="nav-logout">Log out</a>{% else %}<a href="/login" data-testid="nav-login">Log in</a>{% endif %}
-    <details class="theme">
-      <summary id="theme-toggle" data-testid="theme-select">Theme</summary>
-      <div id="theme-menu">
-        <button type="button" data-value="auto" data-testid="theme-auto">Auto</button>
-        <button type="button" data-value="christmas" data-testid="theme-christmas">Christmas</button>
-        <button type="button" data-value="winter" data-testid="theme-winter">Winter</button>
-        <button type="button" data-value="summer" data-testid="theme-summer">Summer</button>
-        <button type="button" data-value="off" data-testid="theme-off">No effects</button>
-      </div>
-    </details>
-  </nav>
-  <main>{% block content %}{% endblock %}</main>
-  <footer>
-    <div class="cols">
-      <div><b class="brand">HRM Hub</b><p>A practice app for UI, API and AI-assisted testing.</p></div>
-      {% for title, links in [('Practice', [('UI automation','/automation'),('API testing','/api-testing'),('AI automation','/ai')]),
-        ('API', [('Swagger docs','/docs'),('API reference','/redoc'),('Postman collection','/static/postman/hrm-api-lab.json')]),
-        ('Learn', [('Playwright','https://playwright.dev/python/'),('Postman docs','https://learning.postman.com/'),('FastAPI','https://fastapi.tiangolo.com/'),('Gemini API','https://ai.google.dev/')]),
-        ('Account', [('Log out','/logout') if request.session.user else ('Log in','/login'),('Coming soon','/future')])] %}
-      <div><h4>{{ title }}</h4>{% for label, url in links %}<a href="{{ url }}">{{ label }}</a>{% endfor %}</div>{% endfor %}
-    </div>
-    {% set s = site() %}
-    <div class="bottom" data-testid="credits">
-      <span>© 2026 HRM Practice Hub. Sample data only.</span>
-      <span>Built by <strong>{{ s.name or 'the project owner' }}</strong> with Claude. No hand-written code.</span>
-      <span class="row">{% if s.github %}<a href="{{ s.github }}" target="_blank" rel="noopener" data-testid="owner-github">GitHub profile</a>{% endif %}{% if s.chat %}<a href="{{ s.chat }}" target="_blank" rel="noopener">Build chat</a>{% endif %}<a href="#">Back to top</a></span>
-    </div>
-  </footer>
-  <canvas id="season" aria-hidden="true"></canvas>
-  <div id="season-hint" hidden>Sweep along the bottom to roll a snowball. Double-click it to remove.</div>
-  <script src="/static/js/themes.js?v=2"></script>
-</body>
-</html>
+import json
+import time
+from xml.etree import ElementTree
+from datetime import date
+from pathlib import Path
+from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+from ..auth import check_password
+from ..database import get_db
+from ..models import Employee, LeaveRequest, User
+
+router = APIRouter(include_in_schema=False)
+templates = Jinja2Templates(directory="app/templates")
+
+
+def site():
+    """Owner details for the footer. Only https links are shown."""
+    try:
+        data = json.loads(Path("app/site.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        data = {}
+    return {k: v if k == "name" or str(v).startswith("https://") else "" for k, v in data.items()}
+
+
+templates.env.globals["site"] = site
+
+SAMPLE_PEOPLE = [("Aarav", "Sharma", "QA", "Test Engineer"), ("Meera", "Kapoor", "HR", "HR Executive"),
+                 ("Kabir", "Singh", "IT", "Developer"), ("Isha", "Verma", "Sales", "Sales Lead"),
+                 ("Rohan", "Das", "Finance", "Accountant"), ("Nisha", "Paul", "QA", "SDET")]
+
+SECTIONS = {"employees": "Employees", "leave": "Leave", "forms": "Form controls",
+            "actions": "Clicks and alerts", "widgets": "Advanced widgets",
+            "bugs": "Bugs and defects"}
+
+
+def page(request, name, status=200, **data):
+    return templates.TemplateResponse(request, name, data, status_code=status)
+
+
+def go(url):
+    return RedirectResponse(url, 303)
+
+
+@router.get("/")
+def home(request: Request):
+    return page(request, "home.html")
+
+
+@router.get("/login")
+def login_form(request: Request):
+    if "user" in request.session:
+        return go("/automation/employees")
+    return page(request, "login.html")
+
+
+FAILS: list[float] = []  # recent wrong passwords
+
+
+@router.post("/login")
+def login(request: Request, username: str = Form(""), password: str = Form(""),
+          db: Session = Depends(get_db)):
+    FAILS[:] = [t for t in FAILS if time.time() - t < 60]
+    if len(FAILS) >= 10:
+        return page(request, "login.html", 429, error="Too many attempts. Wait one minute.")
+    user = db.query(User).filter_by(username=username).first()
+    if not user or not check_password(password, user.password_hash):
+        FAILS.append(time.time())
+        return page(request, "login.html", 401, error="Wrong username or password.")
+    request.session["user"] = user.username
+    return go("/automation/employees")
+
+
+@router.get("/logout")
+def logout(request: Request):
+    request.session.clear()
+    return go("/login")
+
+
+@router.get("/dashboard")
+@router.get("/automation")
+@router.get("/employees")
+def shortcut():
+    return go("/automation/employees")
+
+
+@router.get("/leave")
+def leave_shortcut():
+    return go("/automation/leave")
+
+
+@router.get("/automation/{section}")
+def hub(request: Request, section: str, q: str = "", edit: int = 0, msg: str = "",
+        db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    if section not in SECTIONS:
+        return go("/automation/employees")
+    people = db.query(Employee).all()
+    shown = [e for e in people
+             if q.lower() in f"{e.first_name} {e.last_name} {e.department}".lower()]
+    return page(request, "hub.html", section=section, sections=SECTIONS, q=q, msg=msg,
+                employees=shown, names={e.id: f"{e.first_name} {e.last_name}" for e in people},
+                editing=db.get(Employee, edit) if edit else None,
+                leaves=db.query(LeaveRequest).all())
+
+
+@router.post("/automation/employees")
+def save_employee(request: Request, id: int = Form(0), first_name: str = Form(...),
+                  last_name: str = Form(...), email: str = Form(...),
+                  department: str = Form(...), job_title: str = Form(...),
+                  custom_department: str = Form(""),
+                  db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    other = db.query(Employee).filter_by(email=email).first()
+    if other and other.id != id:
+        return go("/automation/employees?msg=Email already exists")
+    e = db.get(Employee, id) if id else Employee()
+    if not e:
+        return go("/automation/employees?msg=Employee not found")
+    e.first_name, e.last_name, e.email = first_name, last_name, email
+    e.department, e.job_title = custom_department.strip() or department, job_title
+    db.add(e)
+    db.commit()
+    return go("/automation/employees?msg=Employee saved")
+
+
+def add_sample_people(db: Session) -> int:
+    added = 0
+    for first, last, dept, title in SAMPLE_PEOPLE:
+        email = f"{first}.{last}@sample.test".lower()
+        if not db.query(Employee).filter_by(email=email).first():
+            db.add(Employee(first_name=first, last_name=last, email=email,
+                            department=dept, job_title=title))
+            added += 1
+    db.commit()
+    return added
+
+
+@router.post("/automation/employees/sample")
+def sample_employees(request: Request, db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    return go(f"/automation/employees?msg={add_sample_people(db)} sample employees added")
+
+
+@router.post("/automation/leave/sample")
+def sample_leave(request: Request, db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    if not db.query(Employee).first():
+        add_sample_people(db)
+    people = db.query(Employee).limit(5).all()
+    reasons = ["Family function", "Medical appointment", "Vacation", "Exam", "Personal work"]
+    for i, (person, reason) in enumerate(zip(people, reasons)):
+        if not db.query(LeaveRequest).filter_by(employee_id=person.id, reason=reason).first():
+            db.add(LeaveRequest(employee_id=person.id, reason=reason,
+                                start_date=date(2027, 1, 4 + i), end_date=date(2027, 1, 5 + i)))
+    db.commit()
+    return go("/automation/leave?msg=Sample leave requests loaded")
+
+
+@router.post("/automation/employees/{emp_id}/delete")
+def delete_employee(request: Request, emp_id: int, db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    db.query(LeaveRequest).filter_by(employee_id=emp_id).delete()
+    db.query(Employee).filter_by(id=emp_id).delete()
+    db.commit()
+    return go("/automation/employees?msg=Employee deleted")
+
+
+@router.post("/automation/leave")
+def add_leave(request: Request, employee_id: int = Form(...), start_date: date = Form(...),
+              end_date: date = Form(...), reason: str = Form(...),
+              db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    if end_date < start_date:
+        return go("/automation/leave?msg=End date is before start date")
+    db.add(LeaveRequest(employee_id=employee_id, start_date=start_date,
+                        end_date=end_date, reason=reason))
+    db.commit()
+    return go("/automation/leave?msg=Leave requested")
+
+
+@router.post("/automation/leave/{leave_id}/{status}")
+def set_leave(request: Request, leave_id: int, status: str, db: Session = Depends(get_db)):
+    if "user" not in request.session:
+        return go("/login")
+    item = db.get(LeaveRequest, leave_id)
+    if item and status in ("approved", "rejected"):
+        item.status = status
+        db.commit()
+    return go("/automation/leave?msg=Leave updated")
+
+
+@router.get("/documentation")
+def documentation(request: Request):
+    return page(request, "documentation.html")
+
+
+def read_results(path: Path):
+    """Turn a JUnit XML report into rows for the framework page."""
+    rows = []
+    for case in ElementTree.parse(path).iter("testcase"):
+        failed = case.find("failure") is not None or case.find("error") is not None
+        rows.append({"name": case.get("name"), "file": case.get("classname", "").split(".")[-1],
+                     "time": round(float(case.get("time", 0)), 1), "status": "failed" if failed else "passed",
+                     "planted": "planted" in case.get("classname", "")})
+    return rows
+
+
+def framework_data():
+    """Framework code and the latest UI results (local run, else the saved one)."""
+    data = json.loads(Path("app/framework.json").read_text(encoding="utf-8"))
+    live = Path("automation/reports/junit.xml")
+    if live.exists():
+        try:
+            data["results"] = read_results(live)
+        except ElementTree.ParseError:
+            pass
+    data["has_report"] = Path("automation/reports/report.html").exists()
+    return data
+
+
+@router.get("/framework")
+def framework():
+    return go("/quality#framework")
+
+
+@router.get("/framework/report")
+def framework_report(request: Request):
+    report = Path("automation/reports/report.html")
+    if "user" not in request.session:
+        return go("/login")
+    return FileResponse(report) if report.exists() else go("/quality#framework")
+
+
+@router.get("/future")
+def future():
+    return go("/")
 ~~~~
 
-### FILE: app/templates/home.html
+### FILE: app/routers/quality.py
 
 ~~~~
-{% extends "base.html" %}{% block content %}
-<div class="hero"><h1>A practice HR app, built to be tested</h1>
-<p>UI automation, API testing and AI-assisted testing in one project.</p>
-{% if request.session.user %}<a class="button" href="/automation/employees" data-testid="home-open">Open the app</a> <a class="button" href="/logout" data-testid="home-logout">Log out</a>
-<p>Signed in as <strong>{{ request.session.user }}</strong></p>{% else %}<a class="button" href="/login" data-testid="home-login">Log in</a>
-<p>Demo account: <code>admin</code> / <code>admin123</code></p>{% endif %}</div>
-<div class="cards">
-  <a class="card" href="/automation"><h2>UI automation</h2><p>Forms, tables, popups, frames and drag and drop.</p></a>
-  <a class="card" href="/api-testing"><h2>API testing</h2><p>CRUD, auth and Postman assertions.</p></a>
-  <a class="card" href="/ai"><h2>AI automation</h2><p>Draft test cases and investigate failures.</p></a>
+"""Quality dashboard: run history, a small bounded load test and downloads."""
+import csv, io, json, os, secrets, threading, time, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+
+from . import api_runner
+from .pages import framework_data, page, read_results
+
+router = APIRouter(prefix="/quality", include_in_schema=False)
+LOAD_FILE = api_runner.REPORTS / "load.json"
+RUNS_FILE = api_runner.REPORTS / "load_runs.json"
+TARGET = "/api/lab/employees"  # fixed, read only, this app only
+busy = threading.Lock()
+load = {"running": False, "points": [], "total": 0, "seconds": 0}
+
+
+class LoadIn(BaseModel):
+    users: int = Field(5, ge=1, le=20)
+    requests: int = Field(50, ge=10, le=200)
+
+
+def read_json(path, default):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def collect():
+    history = read_json(api_runner.HISTORY, [])
+    result = load if load["points"] else read_json(LOAD_FILE, load)
+    runs = read_json(RUNS_FILE, [])
+    source = "Live data from this computer"
+    if not history and not result["points"]:
+        saved = read_json("app/quality_snapshot.json", {})
+        history, result = saved.get("history", []), saved.get("load", load)
+        runs = saved.get("load_runs", [])
+        source = f"Recorded sample run, {saved.get('date', 'no date')}. Run tests locally for live data."
+    junit = Path("automation/reports/junit.xml")
+    ui = read_results(junit) if junit.exists() else read_json("app/framework.json", {}).get("results", [])
+    return {"load_runs": runs[-10:], "history": history[-40:], "load": {**result, "running": load["running"]}, "ui": ui,
+            "source": source, "running": api_runner.state["running"]}
+
+
+def run_load(url, users, total):
+    def hit(_):
+        start = time.perf_counter()
+        try:
+            with urllib.request.urlopen(url, timeout=10) as response:
+                response.read()
+                ok = response.status == 200
+        except OSError:
+            ok = False
+        load["points"].append({"ms": round((time.perf_counter() - start) * 1000, 1), "ok": ok})
+
+    try:
+        began = time.perf_counter()
+        with ThreadPoolExecutor(users) as pool:
+            for _ in pool.map(hit, range(total)):
+                load["seconds"] = round(time.perf_counter() - began, 2)
+        api_runner.REPORTS.mkdir(exist_ok=True)
+        LOAD_FILE.write_text(json.dumps({**load, "running": False, "users": users}))
+        ms = sorted(p["ms"] for p in load["points"])
+        past = read_json(RUNS_FILE, [])
+        past.append({"at": time.strftime("%d %b %H:%M"), "users": users, "requests": total,
+                     "p50": ms[len(ms) // 2], "p95": ms[min(len(ms) - 1, int(len(ms) * .95))],
+                     "rps": round(total / max(load["seconds"], .01)),
+                     "errors": sum(not p["ok"] for p in load["points"])})
+        RUNS_FILE.write_text(json.dumps(past[-20:]))
+    finally:
+        load["running"] = False
+        busy.release()
+
+
+@router.get("")
+def dashboard(request: Request):
+    return page(request, "quality.html", **framework_data())
+
+
+@router.get("/data")
+def data(request: Request):
+    token = request.session.setdefault("csrf", secrets.token_hex(16)) if "user" in request.session else ""
+    return {**collect(), "csrf": token}
+
+
+@router.post("/load", status_code=202)
+def start_load(body: LoadIn, request: Request, x_csrf: str = Header("")):
+    if os.getenv("VERCEL"):
+        raise HTTPException(503, "Load tests run on your computer only")
+    if "user" not in request.session or not x_csrf or x_csrf != request.session.get("csrf"):
+        raise HTTPException(401, "Log in and refresh the page")
+    if not busy.acquire(blocking=False):
+        raise HTTPException(409, "A load test is already running")
+    load.update(running=True, points=[], total=body.requests, seconds=0)
+    url = str(request.base_url).rstrip("/") + TARGET
+    threading.Thread(target=run_load, args=(url, body.users, body.requests), daemon=True).start()
+    return {"started": True}
+
+
+@router.get("/report.{kind}")
+def report(kind: str):
+    found = collect()
+    headers = {"Content-Disposition": f'attachment; filename="quality-report.{kind}"'}
+    if kind == "json":
+        return Response(json.dumps(found, indent=2), media_type="application/json", headers=headers)
+    if kind == "csv":
+        out = io.StringIO()
+        sheet = csv.writer(out)
+        sheet.writerow(["type", "name", "result", "value"])
+        sheet.writerows(["api run", f"{r['at']} {r['section']}", f"{r['passed']} passed", f"{r['failed']} failed"] for r in found["history"])
+        sheet.writerows(["ui test", r["name"], r["status"], r["time"]] for r in found["ui"])
+        sheet.writerows(["load request", i, "ok" if p["ok"] else "error", p["ms"]] for i, p in enumerate(found["load"]["points"], 1))
+        return Response(out.getvalue(), media_type="text/csv", headers=headers)
+    raise HTTPException(404, "Unknown format")
+~~~~
+
+### FILE: app/seed.py
+
+~~~~
+from .auth import hash_password
+from .database import Base, SessionLocal, engine
+from .models import Employee, User
+
+PEOPLE = [("Asha", "Rao", "QA", "Tester"), ("Ben", "Cole", "HR", "Recruiter"),
+          ("Chen", "Li", "IT", "Developer"), ("Dina", "Shah", "Sales", "Executive"),
+          ("Evan", "Moss", "Finance", "Analyst")]
+
+
+def seed():
+    Base.metadata.create_all(engine)
+    with SessionLocal() as db:
+        if db.query(User).first():
+            return
+        db.add(User(username="admin", password_hash=hash_password("admin123")))
+        for first, last, dept, title in PEOPLE:
+            db.add(Employee(first_name=first, last_name=last, department=dept,
+                            job_title=title, email=f"{first.lower()}@example.com"))
+        db.commit()
+~~~~
+
+### FILE: app/static/css/app.css
+
+~~~~
+:root{color-scheme:light dark;--bg:#f7f8fc;--card:#fff;--ink:#171a2b;--muted:#5d637e;--line:#e3e5f0;--brand:#5146e5;--brand2:#8b3ff0;--soft:#efeefd;--code:#282c34;--shadow:0 1px 2px #1a1c4010,0 12px 32px #1a1c400d}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1120;--card:#181b2e;--ink:#eceefa;--muted:#a3a8c4;--line:#2b2f49;--brand:#7c72ff;--brand2:#a866ff;--soft:#26254a;--code:#0a0c16;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;font:15.5px/1.65 "Plus Jakarta Sans","Segoe UI",sans-serif;background:radial-gradient(60rem 28rem at 50% -8rem,var(--soft),transparent) var(--bg);color:var(--ink);min-height:100vh}
+nav{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem;padding:.7rem 1.5rem;background:color-mix(in srgb,var(--card) 80%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.brand{font-weight:800;margin-right:auto;background:linear-gradient(90deg,var(--brand),var(--brand2));-webkit-background-clip:text;color:transparent;font-size:1.15rem}
+nav a{color:var(--muted);text-decoration:none;font-weight:600;padding:.4rem .85rem;border-radius:99px}
+nav a:hover,nav a.on{background:var(--soft);color:var(--brand)}
+main{max-width:72rem;margin:auto;padding:3rem 1.25rem}
+a{color:var(--brand)}
+h1{font-size:clamp(1.9rem,4.5vw,3rem);line-height:1.12;letter-spacing:-.035em;margin:0 0 .75rem}
+h2{font-size:1.2rem;letter-spacing:-.015em;margin:1.75rem 0 .75rem}
+p{color:var(--muted)}
+.hero{text-align:center;max-width:44rem;margin:1rem auto 3rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1.25rem;margin:1.5rem 0}
+.card,aside,section,fieldset,.box,dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px}
+.card,section{padding:1.75rem;box-shadow:var(--shadow)}
+.card{text-decoration:none}.card h2{margin-top:0}
+a.card{transition:transform .2s,border-color .2s}a.card:hover{transform:translateY(-3px);border-color:var(--brand)}
+form{display:grid;gap:1rem;max-width:22rem}form.card{max-width:none;align-content:start}
+label{font-weight:600;font-size:.92rem}
+input,select,textarea{display:block;width:100%;margin-top:.3rem;padding:.7rem .85rem;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px}
+input[type=checkbox],input[type=radio]{display:inline;width:auto;accent-color:var(--brand)}
+input[type=range]{padding:0;accent-color:var(--brand)}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:2px}
+button,.button{display:inline-block;font:600 .95rem inherit;font-family:inherit;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));border:0;border-radius:12px;padding:.7rem 1.2rem;text-decoration:none;cursor:pointer}
+button:hover,.button:hover{filter:brightness(1.1)}button:disabled{opacity:.45;cursor:not-allowed}
+code{font-family:"JetBrains Mono",Consolas,monospace;font-size:.88em;background:var(--soft);padding:.12rem .35rem;border-radius:6px}
+.pill{display:inline-block;background:var(--soft);color:var(--brand);border-radius:99px;padding:.2rem .85rem;font-size:.85rem;font-weight:600}
+.answer{max-width:54rem;margin:2rem auto}
+.answer h3{font-size:1.15rem;margin:1.75rem 0 .5rem;padding-bottom:.4rem;border-bottom:1px solid var(--line)}
+.answer p,.answer li{color:var(--ink);margin:.45rem 0}.answer li::marker{color:var(--brand)}
+.code{margin:1rem 0;border-radius:14px;overflow:hidden;background:var(--code);color:#dfe3ee}
+.code header{display:flex;justify-content:space-between;align-items:center;padding:.4rem .5rem .4rem 1rem;border-bottom:1px solid #ffffff1a;font-size:.82rem}
+.code pre{margin:0;overflow:auto;padding:1rem}.code pre code{background:none;padding:0}
+.code .copy{padding:.25rem .8rem;font-size:.8rem;background:#ffffff1f}
+.error{color:#e5484d}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:.8rem;border-bottom:1px solid var(--line)}th{background:var(--soft)}tbody tr:hover{background:var(--soft)}
+.hub{display:flex;gap:1.25rem;align-items:flex-start}
+aside{display:grid;gap:.25rem;min-width:13rem;padding:.75rem;position:sticky;top:5rem}
+aside a{padding:.6rem .85rem;border-radius:12px;text-decoration:none;color:var(--muted);font-weight:600}
+aside a.on{background:var(--soft);color:var(--brand)}
+section{flex:1;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;max-width:none}.row input{width:auto;margin:0}
+.grid{grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));max-width:none;margin-bottom:1.5rem}
+.box{border:2px dashed var(--line);padding:1rem}.long{height:8rem;overflow:auto}
+.msg{padding:.75rem 1rem;border-radius:12px;background:#22a06b22;color:var(--ink)}
+.tip span{display:none;margin-left:1rem;background:var(--ink);color:var(--bg);padding:.2rem .6rem;border-radius:8px}.tip:hover span,.tip:focus span{display:inline}
+.toast{position:fixed;right:1rem;bottom:1rem;background:var(--ink);color:var(--bg);padding:1rem 1.25rem;border-radius:12px}
+dialog{padding:1.5rem}iframe{width:100%;background:#fff;border:1px solid var(--line);border-radius:12px}
+@media(max-width:46rem){.hub{flex-direction:column;align-items:stretch}aside{position:static}nav{position:static}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+body{display:flex;flex-direction:column}main{width:100%;flex:1}
+footer{background:var(--card);border-top:1px solid var(--line);padding:3rem 1.25rem 1.5rem}
+.cols,.bottom{max-width:69.5rem;margin:auto}
+.cols{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:2rem}
+footer h4{margin:0 0 .6rem}footer .cols a{display:block;padding:.2rem 0;color:var(--muted);text-decoration:none}footer a:hover{text-decoration:underline}
+.bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem;margin-top:2rem;padding-top:1.25rem;border-top:1px solid var(--line);color:var(--muted);font-size:.88rem}
+@media(max-width:46rem){.cols{grid-template-columns:1fr 1fr}}
+.bottom{align-items:center}.bottom .row{gap:1rem}
+.answer pre:not(.mermaid){overflow:auto;max-height:28rem;background:var(--code);color:#dfe3ee;padding:1rem;border-radius:12px}
+.answer pre code{background:none;padding:0}
+.card>.code,main>.code pre{margin:0}
+#season{position:fixed;inset:0;pointer-events:none;z-index:4}
+#season-hint{position:fixed;left:.75rem;bottom:.75rem;z-index:6;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:.2rem .8rem;font-size:.8rem}
+#season-hint[hidden]{display:none}
+.theme{position:relative}
+.theme summary{list-style:none;cursor:pointer;font-weight:600;color:var(--brand);background:var(--soft);padding:.4rem .9rem;border-radius:99px}
+.theme summary::-webkit-details-marker{display:none}
+#theme-menu{position:absolute;right:0;top:calc(100% + .5rem);display:grid;gap:.2rem;min-width:11rem;padding:.4rem;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px #1a1c4026}
+#theme-menu button{background:none;color:var(--ink);text-align:left;padding:.5rem .8rem}
+#theme-menu button:hover{background:var(--soft);color:var(--brand)}
+#theme-menu button[aria-pressed=true]{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff}
+@media(max-width:46rem){#theme-menu{left:0;right:auto}}
+.story{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center;margin:5rem 0}
+.story:nth-of-type(odd) .scene{order:2}
+.story.wait{opacity:0;transform:translateY(40px);transition:.7s}.story.wait.in{opacity:1;transform:none}
+.scene{perspective:900px;padding:1rem}
+.screen{transform:rotateY(10deg) rotateX(4deg);transition:transform .2s;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:1.25rem;box-shadow:0 30px 60px #2b27703d;display:grid;gap:.7rem}
+.story:nth-of-type(odd) .screen{transform:rotateY(-10deg) rotateX(4deg)}
+.dots i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--brand2);margin-right:6px;opacity:.6}
+.line{background:var(--soft);border-radius:10px;padding:.7rem 1rem;font:600 .9rem "JetBrains Mono",monospace}
+.line:nth-child(3){background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff}
+@media(max-width:46rem){.story{grid-template-columns:1fr;gap:1rem;margin:3rem 0}.story .scene{order:0!important}}
+#season-hint{pointer-events:auto;display:flex;align-items:center;gap:.5rem}
+#season-hint[hidden]{display:none}
+#hint-close{padding:0 .4rem;background:none;color:var(--muted)}
+.stat{text-align:center}
+.ring{width:9rem;height:9rem;margin:auto;border-radius:50%;display:grid;place-items:center;background:radial-gradient(var(--card) 58%,transparent 59%),conic-gradient(var(--brand) calc(var(--p)*1%),var(--soft) 0)}
+.ring b{font-size:2rem}
+.bars{display:flex;align-items:flex-end;gap:3px;height:8rem;border-bottom:1px solid var(--line)}
+.bars i{flex:1;min-height:3px;background:linear-gradient(var(--brand2),var(--brand));border-radius:4px 4px 0 0;animation:grow .8s ease-out;transform-origin:bottom}
+@keyframes grow{from{transform:scaleY(0)}}
+.tab{background:var(--soft);color:var(--brand)}.tab[aria-pressed=true]{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.75rem}
+form[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.bars i{animation:none}}
+nav{flex-wrap:nowrap;overflow:visible;gap:.15rem}
+nav a{font-size:.88rem;padding:.3rem .65rem;white-space:nowrap}
+@media(max-width:46rem){nav{flex-wrap:wrap}.brand{width:100%}}
+.stories{margin-top:3rem}
+.login{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center}
+.steps{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center}
+.steps button{background:var(--soft);color:var(--brand)}.steps button[aria-pressed=true]{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff}
+.progress{height:6px;background:var(--soft);border-radius:9px;margin:1rem 0 2rem}.progress i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--brand),var(--brand2));transition:width .4s}
+.journey{text-align:center;margin-bottom:3rem}.journey[hidden]{display:none}
+div.card,a.card{transition:transform .2s,border-color .2s}
+@media(max-width:46rem){.login{grid-template-columns:1fr}}
+nav a{font-size:.84rem;padding:.3rem .55rem}
+@media(max-width:62rem){nav{flex-wrap:wrap}.brand{width:100%}}
+body.loading{cursor:progress}
+body.loading nav{box-shadow:0 3px 0 var(--brand)}
+[data-season=christmas] body{touch-action:pan-y;user-select:auto}
+~~~~
+
+### FILE: app/static/css/hub.css
+
+~~~~
+/* styles moved to app.css */
+~~~~
+
+### FILE: app/static/css/quality.css
+
+~~~~
+.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;max-width:40rem;margin:0 auto 1.5rem}
+.actions>*{display:flex;align-items:center;justify-content:center;height:2.9rem;padding:0;font-size:.95rem;font-weight:600;line-height:1}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin:1.25rem 0}
+.kpi{padding:1.1rem 1.25rem;border-radius:18px;color:#fff;background:linear-gradient(135deg,#5146e5,#8b3ff0);box-shadow:0 14px 30px #5146e540;transition:transform .2s}
+.kpi:nth-child(2){background:linear-gradient(135deg,#b4307a,#8b3ff0)}.kpi:nth-child(3){background:linear-gradient(135deg,#0f7ab8,#5146e5)}.kpi:nth-child(4){background:linear-gradient(135deg,#0b7f61,#0f7ab8)}
+.kpi b{display:block;font-size:2rem;line-height:1.15}.kpi span{font-size:.85rem}
+.panel{display:block;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:1.5rem;margin:1.25rem 0;box-shadow:var(--shadow);min-width:0}
+.panel h2{margin-top:0}
+.axes{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;font-size:.88rem;background:var(--soft);border-radius:10px;padding:.5rem .8rem}
+.chart{width:100%;height:auto;margin-top:.5rem}
+.chart .grid{stroke:var(--line)}.chart .axis{stroke:var(--muted)}
+.chart text{fill:var(--muted);font:11px sans-serif}.chart .title{fill:var(--ink);font-weight:700;font-size:12px;text-anchor:middle}.chart .value{fill:var(--ink);font-weight:700;text-anchor:middle}
+.chart rect{transition:opacity .2s}.chart g:hover rect{opacity:.75}
+.legend{display:flex;gap:1.25rem;justify-content:flex-end;font-size:.85rem;margin-top:.75rem}
+.legend span::before{content:"";display:inline-block;width:.8rem;height:.8rem;border-radius:3px;background:var(--c);margin-right:.35rem}
+.insight{color:var(--ink);font-weight:600;border-left:4px solid var(--brand);padding-left:.75rem}
+td.passed{color:#178a55;font-weight:700}td.failed{color:#d93654;font-weight:700}
+.row label input{width:6rem;display:inline-block;margin-left:.4rem}
+@media(max-width:46rem){.actions,.kpis{grid-template-columns:1fr 1fr}}
+@media print{nav,footer,.noexport,canvas{display:none!important}.panel{break-inside:avoid;box-shadow:none}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+~~~~
+
+### FILE: app/static/css/style.css
+
+~~~~
+:root{--ink:#161a3a;--muted:#5b6185;--bg:#f4f5fd;--card:#fff;--line:#dfe1f2;--brand:#4b45d6;--soft:#ecebfd}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 "Segoe UI",system-ui,sans-serif;background:linear-gradient(180deg,#e9e8fc,var(--bg) 22rem) no-repeat var(--bg);color:var(--ink)}
+nav{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:.25rem;padding:.75rem 1.5rem;background:var(--ink)}
+nav a{color:#fff;text-decoration:none;padding:.4rem .8rem;border-radius:99px}
+nav a:hover{background:#ffffff22}
+main{max-width:72rem;margin:auto;padding:2.5rem 1.25rem}
+a{color:var(--brand)}
+h1{font-size:clamp(1.8rem,4vw,2.8rem);line-height:1.15;letter-spacing:-.02em;margin:0 0 .5rem}
+h2{font-size:1.2rem}
+p{color:var(--muted)}
+.hero{padding:1rem 0 2rem;max-width:40rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1.25rem;margin:1.5rem 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:1.5rem;text-decoration:none;color:var(--ink);box-shadow:0 8px 24px #2b277012}
+a.card:hover{border-color:var(--brand)}
+form{display:grid;gap:1rem;max-width:22rem}
+form.card{max-width:none;align-content:start}
+label{font-weight:600}
+input,select,textarea{display:block;width:100%;padding:.65rem .8rem;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
+:focus-visible{outline:3px solid #9c98f0;outline-offset:2px}
+button,.button{display:inline-block;background:var(--brand);color:#fff;border:0;border-radius:10px;padding:.65rem 1.1rem;font:600 1rem inherit;text-decoration:none;cursor:pointer}
+button:hover,.button:hover{filter:brightness(1.12)}
+button:disabled{opacity:.5;cursor:not-allowed}
+code{background:var(--soft);padding:.1rem .35rem;border-radius:5px}
+.pill{display:inline-block;background:var(--soft);color:var(--brand);border-radius:99px;padding:.2rem .8rem;font-size:.9rem}
+.answer h3{margin:1.25rem 0 .25rem}.answer p{color:var(--ink);margin:.35rem 0}.answer .item{padding-left:1rem}
+.code{position:relative}.code pre{overflow:auto;background:var(--ink);color:#eef;padding:2.75rem 1rem 1rem;border-radius:12px}
+.code .copy{position:absolute;top:.5rem;right:.5rem;padding:.2rem .7rem;font-size:.85rem}
+.error{color:#b3261e}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+th,td{text-align:left;padding:.75rem;border-bottom:1px solid var(--line)}
+tbody tr:hover{background:var(--soft)}
+~~~~
+
+### FILE: app/static/js/hub.js
+
+~~~~
+{
+const $ = id => document.getElementById(id);
+const on = (id, event, fn) => $(id)?.addEventListener(event, fn);
+const say = text => $('result').textContent = text;
+
+on('sort', 'click', () => {
+  const body = $('people').tBodies[0];
+  body.dataset.dir = body.dataset.dir === '1' ? '-1' : '1';
+  [...body.rows].sort((a, b) => body.dataset.dir * a.cells[0].textContent.localeCompare(b.cells[0].textContent))
+    .forEach(row => body.append(row));
+});
+on('demo', 'submit', e => {
+  e.preventDefault();
+  const data = {};
+  new FormData(e.target).forEach((v, k) => (data[k] ||= []).push(v.name ?? v));
+  $('out').textContent = JSON.stringify(data, null, 2);
+});
+on('demo', 'reset', () => $('out').textContent = '');
+
+on('single', 'click', () => say('Clicked'));
+on('double', 'dblclick', () => say('Double clicked'));
+on('context', 'contextmenu', e => { e.preventDefault(); say('Right clicked'); });
+on('alert', 'click', () => { alert('Hello from alert'); say('Alert closed'); });
+on('confirm', 'click', () => say(confirm('Continue?') ? 'Accepted' : 'Dismissed'));
+on('prompt', 'click', () => say('Prompt value: ' + prompt('Your name?')));
+on('delay', 'click', () => setTimeout(() => $('later').innerHTML = '<button data-testid="delayed">I appeared</button>', 3000));
+on('enable', 'click', () => setTimeout(() => { $('target').disabled = false; $('target').textContent = 'Enabled button'; }, 3000));
+on('target', 'click', () => say('Enabled button clicked'));
+on('toast', 'click', () => {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.dataset.testid = 'toast'; t.textContent = 'Saved successfully';
+  document.body.append(t); setTimeout(() => t.remove(), 3000);
+});
+on('window', 'click', () => window.open('/', '_blank', 'width=500,height=500'));
+
+on('open', 'click', () => $('modal').showModal());
+on('close', 'click', () => $('modal').close());
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => $('panel').textContent = b.dataset.tab);
+on('drag', 'dragstart', e => e.dataTransfer.setData('text', 'item'));
+on('drop', 'dragover', e => e.preventDefault());
+on('drop', 'drop', e => { e.preventDefault(); $('drop').textContent = 'Dropped!'; });
+on('add', 'click', () => $('list').insertAdjacentHTML('beforeend', `<li>Item ${$('list').children.length + 1}</li>`));
+on('remove', 'click', () => $('list').lastElementChild?.remove());
+on('load', 'click', () => { $('loaded').textContent = 'Loading...'; setTimeout(() => $('loaded').textContent = 'Data loaded', 3000); });
+if ($('shadow')) $('shadow').attachShadow({ mode: 'open' }).innerHTML = '<input data-testid="shadow-input" placeholder="Inside shadow DOM">';
+
+// Deliberate defects for the Bugs section. Do not fix.
+on('b-count', 'click', () => $('b-num').textContent = +$('b-num').textContent + 2);
+on('b-send', 'click', () => $('b-msg').textContent = $('b-mail').value ? 'Subscribed' : 'Enter an email');
+on('b-all', 'change', e => [...document.querySelectorAll('.b-item')].slice(0, -1).forEach(b => b.checked = e.target.checked));
+on('b-sort', 'click', () => [...$('b-list').children].sort((a, b) => a.textContent.localeCompare(b.textContent)).forEach(li => $('b-list').append(li)));
+on('b-save', 'click', () => $('b-saved').textContent = 'Error: not saved');
+
+}
+~~~~
+
+### FILE: app/static/js/motion.js
+
+~~~~
+// Scroll reveal and hover tilt. Switched off for automated browsers and reduced motion.
+function motion() {
+if (!navigator.webdriver && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const seen = new IntersectionObserver(list => list.forEach(e => e.isIntersecting && e.target.classList.add('in')), { threshold: .12 });
+  document.querySelectorAll('.story').forEach(s => { s.classList.add('wait'); seen.observe(s); });
+  const tilt = (area, target, degrees) => {
+    area.addEventListener('pointermove', e => {
+      const r = area.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      target.style.transform = `perspective(900px) rotateY(${x * degrees}deg) rotateX(${-y * degrees}deg)`;
+    });
+    area.addEventListener('pointerleave', () => target.style.transform = '');
+  };
+  document.querySelectorAll('.scene').forEach(s => tilt(s, s.firstElementChild, 24));
+  document.querySelectorAll('div.card:not(.answer), a.card, .kpi').forEach(c => tilt(c, c, 8));
+}
+}
+motion();
+addEventListener('page:load', motion);
+~~~~
+
+### FILE: app/static/js/quality.js
+
+~~~~
+{
+const $ = id => document.getElementById(id);
+const GOOD = '#22b573', BAD = '#ef4d67';
+let csrf = '', last = '';
+const safe = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const tile = (value, label) => `<div class="kpi"><b>${value}</b><span>${label}</span></div>`;
+const empty = '<p>No data yet.</p>';
+
+const nice = max => { const step = Math.pow(10, Math.floor(Math.log10(max || 1))); return Math.max(4, Math.ceil(max / step) * step); };
+function frame(max, xTitle, yTitle, body) {
+  let grid = '';
+  for (let i = 0; i <= 4; i++) {
+    const y = 250 - i * 57.5;
+    grid += `<line class="grid" x1="60" x2="630" y1="${y}" y2="${y}"/><text class="tick" x="52" y="${y + 4}" text-anchor="end">${+(max * i / 4).toFixed(1)}</text>`;
+  }
+  return `<svg viewBox="0 0 640 310" class="chart" role="img" aria-label="${yTitle} by ${xTitle}">${grid}<line class="axis" x1="60" x2="60" y1="20" y2="250"/><line class="axis" x1="60" x2="630" y1="250" y2="250"/>${body}<text class="title" x="345" y="302">${xTitle}</text><text class="title" transform="translate(14 135) rotate(-90)">${yTitle}</text></svg>`;
+}
+function bars(items, xTitle, yTitle) { // items: [{label, tip, parts: [[value, color]]}]
+  if (!items.length) return empty;
+  const max = nice(Math.max(...items.map(i => i.parts.reduce((s, p) => s + p[0], 0)))), w = 570 / items.length, bw = Math.min(w * .65, 60);
+  return frame(max, xTitle, yTitle, items.map((item, i) => {
+    const x = 60 + i * w + (w - bw) / 2;
+    let y = 250, out = `<g><title>${safe(item.tip)}</title>`;
+    item.parts.forEach(([v, color]) => {
+      const h = v / max * 230; y -= h;
+      out += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="3" fill="${color}"/>`;
+    });
+    if (items.length <= 12) out += `<text class="value" x="${x + bw / 2}" y="${y - 5}">${+item.parts.reduce((s, p) => s + p[0], 0).toFixed(1)}</text>`;
+    if (items.length <= 10 || i % Math.ceil(items.length / 10) === 0) out += `<text class="tick" x="${x + bw / 2}" y="268" text-anchor="middle">${safe(item.label)}</text>`;
+    return out + '</g>';
+  }).join(''));
+}
+const legend = '<div class="legend"><span style="--c:#22b573">Passed</span><span style="--c:#ef4d67">Failed</span></div>';
+const stack = (label, p, f, extra = '') => ({ label, parts: [[p, GOOD], [f, BAD]], tip: `${extra || label}: ${p} passed, ${f} failed` });
+function line(points, median, p95) {
+  if (points.length < 2) return empty;
+  const max = nice(Math.max(...points.map(p => p.ms))), X = i => 60 + i / (points.length - 1) * 570, Y = v => 250 - v / max * 230;
+  const ticks = [0, .25, .5, .75, 1].map(q => { const i = Math.round(q * (points.length - 1)); return `<text class="tick" x="${X(i)}" y="268" text-anchor="middle">${i + 1}</text>`; }).join('');
+  const ref = (v, color, name) => `<line x1="60" x2="630" y1="${Y(v)}" y2="${Y(v)}" stroke="${color}" stroke-dasharray="6 4"/><text class="value" x="590" y="${Y(v) - 5}">${name}</text>`;
+  const dots = points.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.ms)}" r="3" fill="${p.ok ? '#7c72ff' : BAD}"><title>Request ${i + 1}: ${p.ms} ms</title></circle>`).join('');
+  return frame(max, 'Request number', 'Milliseconds', `<polyline points="${points.map((p, i) => `${X(i)},${Y(p.ms)}`).join(' ')}" fill="none" stroke="#7c72ff" stroke-width="1.5"/>${dots}${ref(median, GOOD, 'median')}${ref(p95, '#f59e0b', 'p95')}${ticks}`);
+}
+const area = f => f.replace('test_', '').replace('_', ' ');
+const note = (id, text) => $(`${id}-note`).textContent = text;
+
+function render(d) {
+  $('source').textContent = d.running ? `Running ${d.running} tests…` : d.source;
+  const latest = {};
+  d.history.forEach(r => latest[r.section] = r);
+  const sum = key => Object.values(latest).reduce((s, r) => s + r[key], 0);
+  const groups = {};
+  d.ui.forEach(r => { const g = groups[area(r.file)] ||= [0, 0]; g[r.status === 'passed' ? 0 : 1]++; });
+  const uiFail = d.ui.filter(r => r.status !== 'passed'), real = uiFail.filter(r => !r.planted && !r.file.includes('planted')).length;
+  $('kpis').innerHTML = tile(d.ui.length, 'UI tests in the latest run') + tile(uiFail.length, 'UI failures') + tile(sum('passed') + sum('failed'), 'API tests, latest runs') + tile(sum('failed'), 'API failures');
+  $('ui').innerHTML = legend + bars(Object.entries(groups).map(([k, [p, f]]) => stack(k, p, f)), 'Test area', 'Tests');
+  note('ui', d.ui.length ? `Right now: ${uiFail.length} of ${d.ui.length} failed. ${real} of those are outside the planted bugs.` : '');
+  $('api').innerHTML = legend + bars(Object.entries(latest).map(([k, r]) => stack(area(k), r.passed, r.failed)), 'API section', 'Tests');
+  note('api', Object.keys(latest).length ? `Right now: ${sum('passed')} passed and ${sum('failed')} failed across ${Object.keys(latest).length} sections.` : 'Press Run all on the API page to fill this.');
+  $('history').innerHTML = legend + bars(d.history.map((r, i) => stack(`#${i + 1}`, r.passed, r.failed, `Run ${i + 1}, ${r.section}, ${r.at}`)), 'Run number', 'Tests');
+  note('history', d.history.length ? 'Each bar is one section run. Hover a bar to see its section and time.' : '');
+
+  const points = d.load.points, ms = points.map(p => p.ms).sort((a, b) => a - b);
+  const at = q => ms.length ? ms[Math.min(ms.length - 1, Math.floor(ms.length * q))] : 0;
+  const rps = d.load.seconds ? Math.round(points.length / d.load.seconds) : 0, errors = points.filter(p => !p.ok).length;
+  $('load-kpis').innerHTML = tile(`${at(.5)} ms`, 'median') + tile(`${at(.95)} ms`, '95th percentile') + tile(rps, 'requests per second') + tile(errors, 'errors');
+  $('line').innerHTML = line(points, at(.5), at(.95));
+  note('line', ms.length ? `Right now: half answered within ${at(.5)} ms, 95% within ${at(.95)} ms, with ${errors} errors.` : 'Start a load test to fill this.');
+  const max = ms.at(-1) || 0, buckets = Array(8).fill(0);
+  ms.forEach(v => buckets[Math.min(7, Math.floor(v / (max || 1) * 8))]++);
+  $('spread').innerHTML = ms.length ? bars(buckets.map((n, i) => ({ label: `${Math.round(max * i / 8)}–${Math.round(max * (i + 1) / 8)}`, parts: [[n, '#8b3ff0']], tip: `${n} requests` })), 'Response time (ms)', 'Requests') : empty;
+  note('spread', ms.length ? `Right now: ${buckets[0]} of ${ms.length} requests fell in the fastest range.` : '');
+  $('runs').innerHTML = bars(d.load_runs.map((r, i) => ({ label: `#${i + 1} (${r.users}u)`, parts: [[r.p95, '#0f8fd6']], tip: `${r.at}: ${r.users} users, ${r.requests} requests` })), 'Run (users)', 'p95 ms');
+  note('runs', d.load_runs.length > 1 ? `Latest p95 is ${d.load_runs.at(-1).p95} ms, the run before was ${d.load_runs.at(-2).p95} ms. Small local tests vary, so compare several.` : 'Run two or more load tests to compare.');
+  $('runs-table').innerHTML = d.load_runs.length ? '<table><tr><th>Run</th><th>When</th><th>Users</th><th>Requests</th><th>Median ms</th><th>p95 ms</th><th>Per second</th><th>Errors</th></tr>' + d.load_runs.map((r, i) => `<tr><td>#${i + 1}</td><td>${safe(r.at)}</td><td>${r.users}</td><td>${r.requests}</td><td>${r.p50}</td><td>${r.p95}</td><td>${r.rps}</td><td>${r.errors}</td></tr>`).join('') + '</table>' : '';
+  const slow = [...d.ui].sort((a, b) => b.time - a.time).slice(0, 8);
+  $('slow').innerHTML = bars(slow.map((r, i) => ({ label: `${i + 1}`, parts: [[r.time, '#d6459b']], tip: r.name })), 'Rank', 'Seconds');
+  $('slow-names').innerHTML = slow.map(r => `<li><code>${safe(r.name)}</code> ${r.time} s</li>`).join('');
+  note('slow', slow.length ? `Right now: the slowest is ${slow[0].name} at ${slow[0].time} s.` : '');
+  if (d.load.running) $('load-note').textContent = `Running: ${points.length} of ${d.load.total}`;
+  else if ($('load-note').textContent.startsWith('Running') || $('load-note').textContent === 'Starting…') $('load-note').textContent = 'Finished.';
+  if ($('start')) $('start').disabled = d.load.running;
+}
+
+const root = $('dash');
+async function refresh() {
+  if (!root.isConnected) return; // left the dashboard
+  try {
+    const d = await (await fetch('/quality/data')).json();
+    if (!root.isConnected) return;
+    csrf = d.csrf;
+    const now = JSON.stringify([d.history, d.load, d.load_runs, d.ui, d.running]);
+    if (now !== last) { last = now; render(d); }
+    setTimeout(refresh, d.load.running ? 400 : 3000);
+  } catch { setTimeout(refresh, 5000); }
+}
+$('start')?.addEventListener('click', async () => {
+  const res = await fetch('/quality/load', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf }, body: JSON.stringify({ users: +$('users').value, requests: +$('total').value }) });
+  const body = await res.json();
+  $('load-note').textContent = res.ok ? 'Starting…' : (typeof body.detail === 'string' ? body.detail : 'Users 1 to 20, requests 10 to 200.');
+});
+$('dl-html').addEventListener('click', async () => {
+  const css = (await Promise.all(['app', 'quality'].map(n => fetch(`/static/css/${n}.css`).then(r => r.text())))).join('\n');
+  const copy = $('dash').cloneNode(true);
+  copy.querySelectorAll('.noexport').forEach(n => n.remove());
+  const page = `<!doctype html><meta charset="utf-8"><title>Quality report</title><style>${css}</style><main><div id="dash">${copy.innerHTML}</div><p>Generated ${new Date().toLocaleString()}</p></main>`;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([page], { type: 'text/html' }));
+  link.download = 'quality-report.html';
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+refresh();
+
+}
+~~~~
+
+### FILE: app/static/js/router.js
+
+~~~~
+// Moves between pages without reloading: fetch the next page and swap its content.
+{
+  const main = document.querySelector('main');
+  const loaded = new Set([...document.scripts].map(s => s.src).filter(src => src && !src.startsWith(location.origin)));
+  const skip = ['/static', '/docs', '/redoc', '/framework/report', '/api-testing/report', '/quality/report'];
+  let turn = 0;
+
+  async function runScripts() {
+    for (const old of main.querySelectorAll('script')) {
+      if (loaded.has(old.src)) continue;
+      const script = document.createElement('script');
+      await new Promise(done => {
+        if (old.src) {
+          script.src = old.src;
+          script.onload = () => { if (!old.src.startsWith(location.origin)) loaded.add(old.src); done(); };
+          script.onerror = done;
+          old.replaceWith(script);
+        } else {
+          script.textContent = old.textContent;
+          old.replaceWith(script);
+          done();
+        }
+      });
+    }
+  }
+
+  async function visit(url, options = {}, push = true) {
+    const mine = ++turn, from = location.pathname;
+    document.body.classList.add('loading');
+    try {
+      const response = await fetch(url, options);
+      if (!(response.headers.get('content-type') || '').includes('text/html')) return location.assign(url);
+      const next = new DOMParser().parseFromString(await response.text(), 'text/html');
+      if (mine !== turn) return;
+      const target = new URL(response.url);
+      target.hash = new URL(url, location.href).hash;
+      if (push) history[target.pathname === from ? 'replaceState' : 'pushState']({}, '', target);
+      document.querySelectorAll('nav > a').forEach(a => a.remove());
+      const theme = document.querySelector('nav .theme');
+      next.querySelectorAll('nav > a').forEach(a => theme.before(a));
+      document.querySelector('footer').innerHTML = next.querySelector('footer').innerHTML;
+      document.title = next.title;
+      main.style.visibility = 'hidden'; // until the page's own scripts are ready
+      main.innerHTML = next.querySelector('main').innerHTML;
+      await runScripts();
+      main.style.visibility = '';
+      const stay = target.pathname === from || (from.startsWith('/automation') && target.pathname.startsWith('/automation'));
+      if (target.hash) document.querySelector(target.hash)?.scrollIntoView();
+      else if (!stay) scrollTo(0, 0);
+      dispatchEvent(new Event('page:load'));
+    } catch {
+      location.assign(url);
+    } finally {
+      main.style.visibility = '';
+      document.body.classList.remove('loading');
+    }
+  }
+
+  const internal = url => url.origin === location.origin && !skip.some(p => url.pathname.startsWith(p));
+
+  document.addEventListener('click', e => {
+    const link = e.target.closest('a[href]');
+    if (!link || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || link.target || link.hasAttribute('download')) return;
+    const url = new URL(link.href);
+    if (!internal(url) || link.getAttribute('href').startsWith('#')) return;
+    e.preventDefault();
+    visit(url.href);
+  });
+
+  document.addEventListener('submit', e => {
+    if (e.defaultPrevented) return; // cancelled confirm, or handled by the page
+    const form = e.target, url = new URL(form.getAttribute('action') || location.href, location.href);
+    if (!internal(url) || form.method === 'dialog') return;
+    e.preventDefault();
+    const data = new URLSearchParams(new FormData(form));
+    if (form.method === 'post') visit(url.href, { method: 'POST', body: data });
+    else { url.search = data; visit(url.href); }
+  });
+
+  addEventListener('popstate', () => visit(location.href, {}, false));
+}
+~~~~
+
+### FILE: app/static/js/themes.js
+
+~~~~
+(() => {
+  const picker = document.getElementById('theme-menu');
+  const toggle = document.getElementById('theme-toggle');
+  const canvas = document.getElementById('season');
+  const hint = document.getElementById('season-hint');
+  const c = canvas.getContext('2d');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const CELL = 6;
+  let W, H, theme, choice, bits = [], pile = [], balls = [], spray = [], held = null, last = null, t = 0;
+
+  const read = () => { try { return localStorage.getItem('season'); } catch { return null; } };
+  const auto = () => {
+    if (navigator.webdriver) return 'off'; // keeps automated test runs clean
+    const m = new Date().getMonth();
+    return m === 11 ? 'christmas' : m < 2 ? 'winter' : m >= 3 && m <= 5 ? 'summer' : 'off';
+  };
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const make = anywhere => ({ x: rand(0, W), y: anywhere ? rand(0, H) : -20, r: rand(1.5, 3), s: rand(.4, 1), a: rand(0, 6) });
+
+  // Home page only: hides after 6 seconds; closing it silences it until the tab is closed.
+  let timer;
+  function showHint() {
+    if (!hint) return;
+    let closed;
+    try { closed = sessionStorage.getItem('snowHint'); } catch {}
+    hint.hidden = theme !== 'christmas' || location.pathname !== '/' || !!closed;
+    clearTimeout(timer);
+    if (!hint.hidden) timer = setTimeout(() => hint.hidden = true, 6000);
+  }
+  document.getElementById('hint-close')?.addEventListener('click', () => {
+    try { sessionStorage.setItem('snowHint', '1'); } catch {}
+    hint.hidden = true;
+  });
+
+  addEventListener('page:load', showHint);
+
+  function start() {
+    theme = choice === 'auto' ? auto() : choice;
+    fit();
+    const count = { christmas: 90, winter: 28, summer: 14 }[theme] || 0;
+    bits = Array.from({ length: Math.round(Math.min(count, W / 10)) }, () => make(true));
+    pile = Array.from({ length: Math.ceil(W / CELL) + 1 }, (_, i) => 16 + Math.sin(i / 7) * 5); // some snow to play with at once
+    balls = []; spray = []; held = null;
+    showHint();
+  }
+
+  function fit() {
+    W = canvas.width = innerWidth; H = canvas.height = innerHeight;
+  }
+
+  function resize() {
+    fit();
+    const columns = Math.ceil(W / CELL) + 1;
+    pile = Array.from({ length: columns }, (_, i) => pile[Math.floor(i / columns * pile.length)] || 0);
+    bits.forEach(p => p.x %= W);
+    balls.forEach(b => { b.x = Math.min(b.x, W - b.r); b.y = Math.min(b.y, H - b.r); });
+  }
+
+  // ---- snow physics ----
+  const index = x => Math.max(0, Math.min(pile.length - 1, Math.round(x / CELL)));
+  const floor = x => H - pile[index(x)];
+  const add = (x, amount) => { const i = index(x); pile[i] = Math.min(90, pile[i] + amount); };
+
+  function settle() { // steep piles slide until they reach a natural slope
+    for (let i = 0; i < pile.length - 1; i++) {
+      const d = pile[i] - pile[i + 1];
+      if (Math.abs(d) > 4) { const move = (Math.abs(d) - 4) * .25 * Math.sign(d); pile[i] -= move; pile[i + 1] += move; }
+    }
+  }
+
+  function kick(x, y, vx, vy, amount) {
+    for (let n = 0; n < amount && spray.length < 300; n++)
+      spray.push({ x, y, vx: vx * rand(.2, .7) + rand(-2, 2), vy: vy * rand(.1, .4) - rand(1, 5), r: rand(1.5, 3.5) });
+  }
+
+  function physics() {
+    settle();
+    spray = spray.filter(p => {
+      p.vy += .3; p.x += p.vx; p.y += p.vy; p.vx *= .99;
+      if (p.y < floor(p.x)) return p.x > 0 && p.x < W;
+      add(p.x, p.r * .35);
+      return false;
+    });
+    for (const b of balls) {
+      if (b === held) continue;
+      b.vy += .45; b.x += b.vx; b.y += b.vy;
+      if (b.x < b.r || b.x > W - b.r) { b.x = Math.max(b.r, Math.min(W - b.r, b.x)); b.vx *= -.7; }
+      const ground = floor(b.x);
+      if (b.y + b.r >= ground) {
+        if (b.vy > 7) kick(b.x, ground - 4, b.vx, -b.vy, 14);
+        b.y = ground - b.r; b.vy = Math.abs(b.vy) > 2 ? -b.vy * .35 : 0;
+        b.vx = b.vx * .985 + (pile[index(b.x - 18)] - pile[index(b.x + 18)]) * .012; // roll downhill
+        const i = index(b.x), take = Math.min(pile[i], Math.abs(b.vx) * .5);
+        pile[i] -= take; b.r = Math.min(55, Math.sqrt(b.r * b.r + take * 2.5)); // grow while rolling
+      }
+      b.spin += b.vx / b.r;
+    }
+    for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+      const a = balls[i], b = balls[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, gap = a.r + b.r - d;
+      if (gap <= 0) continue;
+      const nx = dx / d, ny = dy / d, ma = a.r * a.r, mb = b.r * b.r, share = mb / (ma + mb);
+      a.x -= nx * gap * share; a.y -= ny * gap * share; b.x += nx * gap * (1 - share); b.y += ny * gap * (1 - share);
+      const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      if (closing < 0) {
+        const push = -1.5 * closing / (1 / ma + 1 / mb);
+        a.vx -= push * nx / ma; a.vy -= push * ny / ma; b.vx += push * nx / mb; b.vy += push * ny / mb;
+      }
+    }
+  }
+
+  function snowball(b) {
+    c.save(); c.translate(b.x, b.y);
+    const shade = c.createRadialGradient(-b.r * .35, -b.r * .35, 1, 0, 0, b.r);
+    shade.addColorStop(0, '#fff'); shade.addColorStop(1, '#c4d8f2');
+    circle(0, 0, b.r, shade, '#8fb0d8');
+    c.rotate(b.spin);
+    for (const [x, y] of [[.5, .1], [-.3, .45], [-.15, -.55]]) circle(x * b.r, y * b.r, b.r * .08, '#b4cbea');
+    c.restore();
+  }
+
+  function circle(x, y, r, fill, line) {
+    c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = fill; c.fill();
+    if (line) { c.strokeStyle = line; c.stroke(); }
+  }
+
+  // Six-armed stellar dendrite, the shape of a real star snow crystal.
+  function crystal(p) {
+    const R = p.r * 3.5;
+    c.save(); c.translate(p.x, p.y); c.rotate(p.a);
+    c.strokeStyle = 'rgba(70,160,220,.65)'; c.lineWidth = 1;
+    for (let arm = 0; arm < 6; arm++) {
+      c.rotate(Math.PI / 3);
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -R);
+      for (const at of [.45, .72]) {
+        const side = R * (1 - at) * .7;
+        c.moveTo(-side, -R * at - side); c.lineTo(0, -R * at); c.lineTo(side, -R * at - side);
+      }
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  function summer() {
+    const x = W, y = (document.querySelector('nav')?.offsetHeight || 60) + 40;
+    const glow = c.createRadialGradient(x, y, 20, x, y, 220);
+    glow.addColorStop(0, 'rgba(255,183,3,.18)'); glow.addColorStop(1, 'rgba(255,140,0,0)');
+    c.fillStyle = glow; c.fillRect(x - 220, y - 220, 220, 440);
+    c.strokeStyle = 'rgba(255,183,3,.8)'; c.lineWidth = 3;
+    for (let i = 0; i < 14; i++) {
+      const a = i * Math.PI / 7 + (still ? 0 : t / 300);
+      c.beginPath(); c.moveTo(x + Math.cos(a) * 42, y + Math.sin(a) * 42); c.lineTo(x + Math.cos(a) * 56, y + Math.sin(a) * 56); c.stroke();
+    }
+    c.lineWidth = 1; circle(x, y, 34, '#ffc83d'); // centred on the edge, so half is visible
+  }
+
+  function draw() {
+    t += 1;
+    c.clearRect(0, 0, W, H);
+    for (const p of bits) {
+      if (!still) {
+        p.y += theme === 'summer' ? -p.s * .3 : p.s * .8;
+        p.x += Math.sin(t / 60 + p.a) * .3; p.a += .004;
+      }
+      if (theme === 'christmas' && p.y > floor(p.x)) {
+        if (pile[index(p.x)] < 45) for (let d = -2; d <= 2; d++) add(p.x + d * CELL, (3 - Math.abs(d)) * .28);
+        Object.assign(p, make(false));
+      }
+      if (p.y < -25 || p.y > H + 20) Object.assign(p, make(false), theme === 'summer' ? { y: H } : {});
+      if (theme === 'christmas') circle(p.x, p.y, p.r, '#fff', '#9db8e0');
+      else if (theme === 'winter') crystal(p);
+      else circle(p.x, p.y, p.r, 'rgba(255,170,40,.35)');
+    }
+    if (theme === 'christmas') {
+      physics();
+      c.beginPath(); c.moveTo(0, H);
+      pile.forEach((h, i) => c.lineTo(i * CELL, H - h));
+      c.lineTo(W, H);
+      const snow = c.createLinearGradient(0, H - 70, 0, H);
+      snow.addColorStop(0, '#fff'); snow.addColorStop(1, '#d6e6fa');
+      c.fillStyle = snow; c.fill(); c.strokeStyle = '#9db8e0'; c.stroke();
+      spray.forEach(p => circle(p.x, p.y, p.r, '#fff', '#9db8e0'));
+      balls.forEach(snowball);
+    }
+    if (theme === 'summer') summer();
+    requestAnimationFrame(draw);
+  }
+
+  // Move to kick snow, drag to scoop or grab a ball, release to throw, double-click to burst.
+  const ballAt = e => balls.find(b => Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r + 6);
+  const busyArea = e => e.target.closest('a,button,input,select,textarea,label,summary,table,dialog,nav,pre,[draggable],.box');
+
+  addEventListener('pointermove', e => {
+    if (theme !== 'christmas') return;
+    const x = e.clientX, y = e.clientY, vx = last ? x - last.x : 0, vy = last ? y - last.y : 0;
+    last = { x, y };
+    if (held) {
+      held.x = x; held.y = Math.min(y, H - held.r);
+      held.vx = Math.max(-25, Math.min(25, vx)); held.vy = Math.max(-25, Math.min(25, vy));
+      held.spin += vx / held.r;
+      return;
+    }
+    const speed = Math.hypot(vx, vy), i = index(x);
+    if (y > floor(x) - 8 && speed > 3 && pile[i] > 2) {
+      const take = Math.min(pile[i], speed * .4);
+      pile[i] -= take;
+      kick(x, floor(x) - 4, vx, vy, Math.ceil(take / 2));
+    }
+    balls.forEach(b => { if (Math.hypot(x - b.x, y - b.y) < b.r) { b.vx += vx * .25; b.vy += vy * .15 - 1; } });
+  });
+  addEventListener('pointerdown', e => {
+    if (theme !== 'christmas' || e.button || busyArea(e)) return;
+    held = ballAt(e);
+    if (!held && e.clientY > floor(e.clientX) - 30 && balls.length < 15) {
+      const i = index(e.clientX);
+      for (let d = -3; d <= 3; d++) if (pile[i + d]) pile[i + d] *= .4;
+      balls.push(held = { x: e.clientX, y: e.clientY, r: 14, vx: 0, vy: 0, spin: 0 });
+    }
+    if (held) e.preventDefault();
+    last = { x: e.clientX, y: e.clientY };
+  });
+  addEventListener('pointerup', () => held = null);
+  addEventListener('pointercancel', () => held = null);
+  addEventListener('dblclick', e => {
+    const b = theme === 'christmas' && ballAt(e);
+    if (!b) return;
+    balls = balls.filter(x => x !== b);
+    kick(b.x, b.y, 0, -8, Math.round(b.r * 2));
+  });
+
+  function choose(value) {
+    choice = value;
+    picker.querySelectorAll('button').forEach(b => {
+      const on = b.dataset.value === value;
+      b.setAttribute('aria-pressed', on);
+      if (on) toggle.textContent = b.textContent + ' ▾';
+    });
+    start();
+  }
+  picker.addEventListener('click', e => {
+    const value = e.target.dataset.value;
+    if (!value) return;
+    try { localStorage.setItem('season', value); } catch {}
+    picker.parentElement.open = false;
+    choose(value);
+  });
+  addEventListener('click', e => { if (!e.target.closest('.theme')) picker.parentElement.open = false; });
+  addEventListener('resize', resize);
+  const saved = read();
+  choose(['auto', 'christmas', 'winter', 'summer', 'off'].includes(saved) ? saved : 'auto');
+  draw();
+})();
+~~~~
+
+### FILE: app/templates/_story.html
+
+~~~~
+{% macro story(tag, title, text, points, art) %}
+<div class="story">
+  <div class="scene" aria-hidden="true"><div class="screen"><div class="dots"><i></i><i></i><i></i></div>{% for line in art %}<div class="line">{{ line }}</div>{% endfor %}</div></div>
+  <div><span class="pill">{{ tag }}</span><h2>{{ title }}</h2><p>{{ text }}</p><ul>{% for p in points %}<li>{{ p }}</li>{% endfor %}</ul></div>
 </div>
-{% endblock %}
-~~~~
-
-### FILE: app/templates/login.html
-
-~~~~
-{% extends "base.html" %}{% block content %}
-<h1>Log in</h1>
-{% if error %}<p class="error" role="alert" data-testid="login-error">{{ error }}</p>{% endif %}
-<form method="post" action="/login">
-  <label>Username <input name="username" required data-testid="login-username"></label>
-  <label>Password <input name="password" type="password" required data-testid="login-password"></label>
-  <button data-testid="login-submit">Log in</button>
-</form>
-{% endblock %}
-~~~~
-
-### FILE: app/templates/soon.html
-
-~~~~
-{% extends "base.html" %}{% block content %}
-<h1>Not built yet</h1><p>This page is coming in a later step.</p>
-{% endblock %}
-~~~~
-
-### FILE: app/templates/hub.html
-
-~~~~
-{% extends "base.html" %}{% block content %}
-<link rel="stylesheet" href="/static/css/hub.css">
-<div class="hub">
-<aside>
-  {% for key, label in sections.items() %}<a href="/automation/{{ key }}" data-testid="menu-{{ key }}" class="{{ 'on' if key == section }}">{{ label }}</a>{% endfor %}
-  <a href="/logout" data-testid="logout">Log out</a>
-</aside>
-<section>
-<h1 data-testid="page-title">{{ sections[section] }}</h1>
-{% if msg %}<p class="msg" role="status" data-testid="message">{{ msg }}</p>{% endif %}
-
-{% if section == "employees" %}
-<form class="row"><input name="q" value="{{ q }}" placeholder="Name or department" data-testid="search-input"><button data-testid="search-button">Search</button><a href="/automation/employees" data-testid="search-reset">Reset</a></form>
-<form method="post" action="/automation/employees/sample"><button data-testid="load-sample-employees">Load sample employees</button></form>
-<h2>{{ 'Edit' if editing else 'Add' }} employee</h2>
-<form method="post" action="/automation/employees" class="grid">
-  <input type="hidden" name="id" value="{{ editing.id if editing else 0 }}">
-  {% for f, label in [('first_name','First name'),('last_name','Last name'),('email','Email'),('job_title','Job title')] %}
-  <label>{{ label }}<input name="{{ f }}" type="{{ 'email' if f == 'email' else 'text' }}" required value="{{ editing[f] if editing }}" data-testid="emp-{{ f }}"></label>{% endfor %}
-  <label>Department<select name="department" data-testid="emp-department">{% for d in ['QA','HR','IT','Sales','Finance'] %}<option {{ 'selected' if editing and editing.department == d }}>{{ d }}</option>{% endfor %}</select></label>
-  <label>Custom department (optional)<input name="custom_department" maxlength="40" placeholder="Overrides the list" value="{{ editing.department if editing and editing.department not in ['QA','HR','IT','Sales','Finance'] }}" data-testid="emp-custom-department"></label>
-  <button data-testid="emp-save">Save employee</button>
-</form>
-<div class="scroll"><table id="people" data-testid="employee-table">
-  <thead><tr><th><button type="button" id="sort" data-testid="sort-name">Name ↕</button></th><th>Email</th><th>Department</th><th>Job title</th><th>Actions</th></tr></thead>
-  <tbody>{% for e in employees %}<tr data-testid="employee-row"><td>{{ e.first_name }} {{ e.last_name }}</td><td>{{ e.email }}</td><td>{{ e.department }}</td><td>{{ e.job_title }}</td>
-  <td class="row"><a href="?edit={{ e.id }}" data-testid="edit-{{ e.id }}">Edit</a><form method="post" action="/automation/employees/{{ e.id }}/delete" onsubmit="return confirm('Delete this employee?')"><button data-testid="delete-{{ e.id }}">Delete</button></form></td></tr>
-  {% else %}<tr><td colspan="5">No employees found.</td></tr>{% endfor %}</tbody>
-</table></div>
-
-{% elif section == "leave" %}
-<form method="post" action="/automation/leave/sample"><button data-testid="load-sample-leave">Load sample leave requests</button></form>
-<form method="post" action="/automation/leave" class="grid" style="margin-top:1rem">
-  <label>Employee<select name="employee_id" required data-testid="leave-employee">{% for id, n in names.items() %}<option value="{{ id }}">{{ n }}</option>{% endfor %}</select></label>
-  <label>Start date<input type="date" name="start_date" required data-testid="leave-start"></label>
-  <label>End date<input type="date" name="end_date" required data-testid="leave-end"></label>
-  <label>Reason<textarea name="reason" required data-testid="leave-reason"></textarea></label>
-  <button data-testid="leave-submit">Request leave</button>
-</form>
-<div class="scroll"><table data-testid="leave-table"><tr><th>Employee</th><th>Dates</th><th>Reason</th><th>Status</th><th>Actions</th></tr>
-{% for l in leaves %}<tr data-testid="leave-row"><td>{{ names.get(l.employee_id) }}</td><td>{{ l.start_date }} to {{ l.end_date }}</td><td>{{ l.reason }}</td><td data-testid="status-{{ l.id }}">{{ l.status }}</td><td class="row">{% for s, t in [('approved','Approve'),('rejected','Reject')] %}<form method="post" action="/automation/leave/{{ l.id }}/{{ s }}"><button data-testid="{{ s }}-{{ l.id }}">{{ t }}</button></form>{% endfor %}</td></tr>{% endfor %}
-</table></div>
-
-{% elif section == "forms" %}
-<form id="demo" class="grid">
-  <label>Text<input name="text" data-testid="text"></label>
-  <label>Password<input type="password" name="password" data-testid="password"></label>
-  <label>Number<input type="number" name="number" data-testid="number"></label>
-  <label>Date<input type="date" name="date" data-testid="date"></label>
-  <label>Text area<textarea name="area" data-testid="textarea"></textarea></label>
-  <label>Dropdown<select name="country" data-testid="dropdown"><option value="">Choose</option><option>India</option><option>Japan</option><option>Philippines</option></select></label>
-  <label>Multi select<select name="skills" multiple data-testid="multiselect"><option>Python</option><option>Java</option><option>SQL</option></select></label>
-  <label>Auto suggest<input name="city" list="cities" data-testid="autosuggest"><datalist id="cities"><option>Ludhiana<option>Delhi<option>Mumbai</datalist></label>
-  <fieldset><legend>Checkboxes</legend>{% for c in ['Reading','Music','Sports'] %}<label><input type="checkbox" name="hobby" value="{{ c }}" data-testid="check-{{ c|lower }}"> {{ c }}</label>{% endfor %}</fieldset>
-  <fieldset><legend>Radio buttons</legend>{% for r in ['Full time','Part time'] %}<label><input type="radio" name="type" value="{{ r }}" data-testid="radio-{{ loop.index }}"> {{ r }}</label>{% endfor %}</fieldset>
-  <label>Slider<input type="range" name="slider" data-testid="slider"></label>
-  <label>File upload<input type="file" name="file" multiple data-testid="upload"></label>
-  <label>Read only<input value="Cannot edit" readonly data-testid="readonly"></label>
-  <label>Disabled<input disabled data-testid="disabled"></label>
-  <button data-testid="form-submit">Submit form</button><button type="reset" data-testid="form-reset">Reset form</button>
-</form>
-<pre id="out" data-testid="form-result"></pre>
-
-{% elif section == "actions" %}
-<div class="row">{% for id, t in [('single','Click'),('double','Double click'),('context','Right click'),('alert','Show alert'),('confirm','Show confirm'),('prompt','Show prompt'),('delay','Show delayed button'),('enable','Enable in 3 seconds'),('toast','Show toast'),('window','Open new window')] %}<button id="{{ id }}" data-testid="btn-{{ id }}">{{ t }}</button>{% endfor %}
-<button id="target" disabled data-testid="btn-target">Disabled button</button></div>
-<div id="later"></div><p id="result" data-testid="action-result">No action yet</p>
-<div class="tip" tabindex="0" data-testid="hover">Hover over me<span data-testid="tooltip">Tooltip text</span></div>
-<p><a href="/" target="_blank" data-testid="new-tab">Open new tab</a> · <a download="sample.txt" href="data:text/plain,Practice%20file" data-testid="download">Download file</a></p>
-
-{% elif section == "bugs" %}
-<p>Every card below has a deliberate defect. Write a test for the requirement; it should fail.</p>
-<div class="cards">
-<div class="card"><h2>BUG-01 Cart total</h2><p>Requirement: total equals 120 + 80.</p><p>Total: <strong data-testid="bug-total">210</strong></p></div>
-<div class="card"><h2>BUG-02 Counter</h2><p>Requirement: each click adds 1.</p><button id="b-count" data-testid="bug-count-btn">Add</button> <strong id="b-num" data-testid="bug-count">0</strong></div>
-<div class="card"><h2>BUG-03 Email check</h2><p>Requirement: reject an email without @.</p><input id="b-mail" data-testid="bug-email"><button id="b-send" data-testid="bug-email-btn">Subscribe</button><p id="b-msg" data-testid="bug-email-msg"></p></div>
-<div class="card"><h2>BUG-04 Select all</h2><p>Requirement: ticks every box.</p><label><input type="checkbox" id="b-all" data-testid="bug-all"> Select all</label>{% for i in [1,2,3] %}<label><input type="checkbox" class="b-item" data-testid="bug-item-{{ i }}"> Item {{ i }}</label>{% endfor %}</div>
-<div class="card"><h2>BUG-05 Spelling</h2><p>Requirement: button reads “Submit”.</p><button data-testid="bug-label">Sumbit</button></div>
-<div class="card"><h2>BUG-06 Password</h2><p>Requirement: characters are hidden.</p><input type="text" data-testid="bug-password" value="secret123"></div>
-<div class="card"><h2>BUG-07 Sorting</h2><p>Requirement: numbers sort low to high.</p><button id="b-sort" data-testid="bug-sort-btn">Sort</button><ul id="b-list" data-testid="bug-list"><li>100</li><li>9</li><li>25</li></ul></div>
-<div class="card"><h2>BUG-08 Save button</h2><p>Requirement: saving shows “Saved”.</p><button id="b-save" data-testid="bug-save">Save</button><p id="b-saved" data-testid="bug-save-msg"></p></div>
-</div>
-{% else %}
-<h2>Modal</h2><button id="open" data-testid="modal-open">Open modal</button>
-<dialog id="modal" data-testid="modal"><p>This is a modal.</p><button id="close" data-testid="modal-close">Close</button></dialog>
-<h2>Tabs</h2><div class="row"><button data-tab="Personal details" data-testid="tab-1">Personal</button><button data-tab="Job details" data-testid="tab-2">Job</button></div><p id="panel" data-testid="tab-panel">Personal details</p>
-<h2>Accordion</h2><details data-testid="accordion"><summary>Company policy</summary><p>Hidden policy text.</p></details>
-<h2>Drag and drop</h2><div class="row"><div id="drag" class="box" draggable="true" data-testid="drag">Drag me</div><div id="drop" class="box" data-testid="drop">Drop here</div></div>
-<h2>Dynamic elements</h2><button id="add" data-testid="add-item">Add item</button> <button id="remove" data-testid="remove-item">Remove item</button><ul id="list" data-testid="item-list"></ul>
-<h2>Loading</h2><button id="load" data-testid="load">Load data</button><p id="loaded" data-testid="load-result"></p>
-<h2>Iframe</h2><iframe title="Practice frame" data-testid="iframe" srcdoc="<input placeholder='Inside iframe' data-testid='frame-input'> <button onclick=&quot;this.textContent='Clicked'&quot;>Frame button</button>"></iframe>
-<h2>Shadow DOM</h2><div id="shadow" data-testid="shadow-host"></div>
-<h2>Scrolling</h2><div class="box long" data-testid="scroll-box">{% for i in range(1, 31) %}<p>Row {{ i }}</p>{% endfor %}</div>
-{% endif %}
-</section></div>
-<script src="/static/js/hub.js?v=2"></script>
-{% endblock %}
+{% endmacro %}
 ~~~~
 
 ### FILE: app/templates/ai.html
 
 ~~~~
 {% extends "base.html" %}{% block content %}
-<h1 data-testid="ai-title">AI Automation</h1>
-<p>AI writes the first draft. You check it. <span class="pill" data-testid="ai-left">{{ left }} of {{ limit }} calls left today</span></p>
+<div class="hero"><h1 data-testid="ai-title">AI Automation</h1><p>AI writes the first draft. A tester checks it.</p></div>
+{% if online %}<p class="msg">AI calls are switched off on the public site. Run the project on your computer to use them.</p>{% endif %}
 <div class="cards">
+  <div class="card stat"><div class="ring" style="--p:{{ (left / limit * 100)|round }}"><b>{{ left }}</b></div><p data-testid="ai-left">{{ left }} of {{ limit }} calls left today</p></div>
+  <div class="card"><h2>Calls in the last 24 hours</h2><div class="bars" data-testid="ai-chart">{% for n in hours %}<i style="height:{{ (n / peak * 100)|round }}%" title="{{ n }} calls, {{ 23 - loop.index0 }} h ago"></i>{% endfor %}</div><p>{{ hours|sum }} calls. Oldest on the left, latest on the right.</p></div>
+</div>
+
+<h2>Workspace</h2>
+<div class="row">{% for id, label in [('tests','Test case generator'),('failure','Failure analyzer')] %}<button type="button" class="tab" data-tab="{{ id }}" data-testid="ai-tab-{{ id }}">{{ label }}</button>{% endfor %}</div>
 {% for id, title, label, hint in [
  ('tests', 'Generate test cases', 'Requirement', 'A user logs in with a username and password…'),
  ('failure', 'Analyze a failed test', 'Error log', 'TimeoutError: locator not found…')] %}
-<form method="post" action="/ai" class="card ai">
-  <h2>{{ title }}</h2>
+<form method="post" action="/ai" class="card ai" data-panel="{{ id }}" style="margin:.75rem 0" {{ 'hidden' if id != (tool or 'tests') }}>
   <input type="hidden" name="tool" value="{{ id }}"><input type="hidden" name="csrf" value="{{ csrf }}">
-  <label>{{ label }}<textarea name="text" rows="5" required maxlength="{{ max_input }}" placeholder="{{ hint }}" data-testid="ai-{{ id }}-input">{{ text if tool == id }}</textarea></label>
+  <label>{{ label }}<textarea name="text" rows="7" required maxlength="{{ max_input }}" placeholder="{{ hint }}" data-testid="ai-{{ id }}-input">{{ text if tool == id }}</textarea></label>
   <button data-testid="ai-{{ id }}-run">{{ title }}</button>
 </form>
 {% endfor %}
-</div>
 {% if result %}<article class="card answer"><span class="pill" data-testid="ai-source">{{ source }}</span><div data-testid="ai-result">{{ result|safe }}</div></article>{% endif %}
-<h2>About this section</h2>
-{% for title, items in [
- ('What it is', ['Two assistants for a tester: a test case generator and a failure analyzer.']),
- ('Problem it solves', ['Writing first-draft test cases is slow.', 'Error logs take time to read, especially when you are new.']),
- ('How it works', ['Your browser sends the text to the Python server.', 'The server checks login, page token and limits, adds instructions and calls Google Gemini.', 'The reply is escaped, formatted and shown. The key stays on the server.', 'Code: app/routers/ai.py and app/templates/ai.html.']),
- ('How to use it', ['Write one requirement with its expected result, then Generate.', 'Or paste the error message with the failing line, then Analyze.', 'Check every case, replace TODO selectors and run the script yourself.']),
- ('Limits', ['20 calls in 24 hours, 15 seconds apart, one at a time.', 'Up to 2,000 characters. Repeating an input reuses the saved answer until restart.', 'AI is switched off on the public Vercel site.']),
- ('Warnings', ['AI can be wrong or invent selectors.', 'Never paste passwords, keys, personal or company data.', 'Never commit .env. Change the key if it is ever exposed.', 'App limits cannot protect a leaked key. Keep billing off for practice.']),
- ('Do not', ['Do not script repeated requests or share your login.', 'Do not present AI output as your own checked work before checking it.'])] %}
-<details class="card" style="margin:.5rem 0;padding:1rem 1.25rem" {{ 'open' if loop.first }}><summary><strong>{{ title }}</strong></summary><ul>{% for i in items %}<li>{{ i }}</li>{% endfor %}</ul></details>
-{% endfor %}
+
+<h2>How a request travels</h2>
+<div class="flow">{% for t, d in [('You','Write a requirement or paste an error'),('Server','Checks login, token and limits'),('Gemini','Writes a draft'),('Safety','Reply is escaped and formatted'),('You again','Verify, edit, run')] %}<div class="card"><span class="pill">{{ loop.index }}</span><h2>{{ t }}</h2><p>{{ d }}</p></div>{% endfor %}</div>
+
+<h2>Who does what</h2>
+<div class="scroll"><table><tr><th>Task</th><th>AI</th><th>Tester</th></tr>
+{% for t, a, h in [('List test ideas','Drafts','Removes wrong ones, adds missing ones'),('Write a script','Drafts with TODO selectors','Fixes selectors and runs it'),('Read a failure','Suggests a cause','Reproduces and confirms'),('Decide pass or fail','No','Yes')] %}<tr><td>{{ t }}</td><td>{{ a }}</td><td>{{ h }}</td></tr>{% endfor %}</table></div>
+
+<h2>Guide</h2>
+{% for title, text in [
+ ('What problem it solves','First drafts of test cases take time, and error logs are hard to read when you are new. This gives you a starting point for both.'),
+ ('Write a good requirement','Say who does what, and the expected result. Example: a user with a wrong password sees an error and stays on the login page.'),
+ ('Analyze a failure well','Paste the error message together with the line of test code that failed.'),
+ ('Limits','20 calls in 24 hours, at least 15 seconds apart, one at a time, up to 2,000 characters. The same input reuses the saved answer until the server restarts.'),
+ ('Safety','Never paste passwords, keys or personal or company data. Keep .env out of Git. AI can be wrong or invent selectors, so check everything.')] %}
+<div class="card" style="margin:.75rem 0"><h2>{{ title }}</h2><p>{{ text }}</p></div>{% endfor %}
+{% from "_story.html" import story %}
+<div class="stories">
+{{ story('Prompt', 'Better input, better draft', 'Say who does what and what should happen.', ['One requirement at a time', 'Include the expected result', 'Remove any private data'], ['User enters a wrong password', 'Expected: error shown', 'Stays on the login page']) }}
+{{ story('Review', 'You own the result', 'Treat the reply as a junior colleague’s draft.', ['Delete cases that do not apply', 'Replace TODO selectors', 'Run it before trusting it'], ['AI draft', 'Your review', 'Passing test']) }}
+</div>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-<script>
+<script>{
 window.hljs?.highlightAll();
+const tabs = document.querySelectorAll('.tab');
+function show(id) {
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== id);
+  tabs.forEach(t => t.setAttribute('aria-pressed', t.dataset.tab === id));
+}
+tabs.forEach(t => t.onclick = () => show(t.dataset.tab));
+show({{ (tool or 'tests')|tojson }});
 let busy = false;
 document.querySelectorAll('form.ai').forEach(f => f.addEventListener('submit', e => {
   if (busy) return e.preventDefault();
@@ -1329,12 +2287,11 @@ document.querySelectorAll('form.ai').forEach(f => f.addEventListener('submit', e
   document.querySelectorAll('form.ai button').forEach(b => b.disabled = true);
   f.querySelector('button').textContent = 'Working…';
 }));
-addEventListener('pageshow', e => e.persisted && location.replace('/ai'));
 document.querySelectorAll('.copy').forEach(b => b.onclick = async () => {
   await navigator.clipboard.writeText(b.closest('.code').querySelector('pre').textContent);
   b.textContent = 'Copied';
 });
-</script>
+}</script>
 {% endblock %}
 ~~~~
 
@@ -1345,6 +2302,8 @@ document.querySelectorAll('.copy').forEach(b => b.onclick = async () => {
 <div class="hero"><h1 data-testid="api-title">API testing lab</h1>
 <p>Full CRUD on a separate database, ready for Postman.</p>
 <a class="button" href="/static/postman/hrm-api-lab.json" download data-testid="download-collection">Download Postman collection</a></div>
+{% include "api_studio.html" %}
+<h2>Practice lab guide</h2>
 <div class="cards">
 <div class="card"><h2>Credentials</h2><p><code>POST /api/lab/token</code><br><code>{"username":"lab","password":"lab123"}</code></p><p>Then send <code>Authorization: Bearer &lt;token&gt;</code>, or <code>X-API-Key: {{ key }}</code>.</p></div>
 <div class="card"><h2>Run it in Postman</h2><p>Import the file, open the collection and click Run. Each request has assertions in its post-response script.</p><p><a href="/docs">Open Swagger docs</a></p></div>
@@ -1450,6 +2409,149 @@ def create(body: EmployeeIn, ...):</pre></div>
 <h2>If something fails</h2>
 <div class="scroll"><table><tr><th>You see</th><th>Cause and fix</th></tr>
 {% for a, b in [('Could not send request','The server is not running. Start it first.'),('401','The key or token is missing or wrong.'),('404','No employee has that id, or the URL is wrong.'),('409','That email is already used. Change it.'),('422','A field is missing or breaks a rule. Read the response body.'),('400','PATCH was sent with an empty object.')] %}<tr><td>{{ a }}</td><td>{{ b }}</td></tr>{% endfor %}</table></div>
+{% from "_story.html" import story %}
+<div class="stories">
+{{ story('Understand', 'One request, one answer', 'A client sends a method, a path and sometimes a body. The server replies with a status code and JSON.', ['GET reads, POST creates', 'PUT and PATCH change, DELETE removes', 'The status code tells you what happened'], ['POST /api/employees', 'Authorization: Bearer …', '201 Created']) }}
+{{ story('Verify', 'Check more than the status', 'A good API test also checks the body and the side effect.', ['Read the record back', 'Try invalid input', 'Try without a token'], ['status == 201', 'GET by id matches', 'no token → 401']) }}
+</div>
+{% endblock %}
+~~~~
+
+### FILE: app/templates/api_studio.html
+
+~~~~
+<h2>API automation framework</h2>
+{% if not request.session.user %}<div class="card"><p><a href="/login">Log in</a> to see live data and run the tests.</p></div>{% else %}
+<div class="row"><button id="run-all" data-run="all" data-testid="run-all">▶ Run all sections</button><span class="pill" id="run-state" data-testid="run-state">Ready</span></div>
+<div class="cards" id="studio" data-testid="studio"></div>
+<script>{
+(() => {
+  const box = document.getElementById('studio'), note = document.getElementById('run-state');
+  let csrf = '', last = '';
+  const el = (tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n; };
+  const all = document.getElementById('run-all');
+  let timer;
+  async function refresh() {
+    if (!box.isConnected) return clearInterval(timer);
+    const res = await fetch('/api-testing/status');
+    if (!res.ok) return note.textContent = 'Log in again';
+    const s = await res.json(); csrf = s.csrf;
+    if (!box.isConnected) return;
+    note.textContent = s.running ? `Running ${s.running}…` : s.error || 'Ready';
+    document.querySelectorAll('[data-run]').forEach(b => b.disabled = !!s.running);
+    const now = JSON.stringify([s.running, s.results, s.data, s.catalog]);
+    if (now !== last) {
+      last = now; box.replaceChildren();
+      for (const [name, tests] of Object.entries(s.catalog)) {
+        const card = el('div', '', 'card'), done = s.results[name], rows = s.data[name];
+        card.dataset.testid = `section-${name}`;
+        card.append(el('h2', name.replace('_', ' ').toUpperCase()));
+        if (rows) {
+          card.append(el('span', `${rows.length} live records from the UI`, 'pill'));
+          const list = el('div', '', 'long'); rows.forEach(r => list.append(el('div', r))); card.append(list);
+        }
+        const play = el('button', '▶ Run tests'); play.dataset.testid = `run-${name}`; play.dataset.run = name; play.disabled = !!s.running;
+        card.append(play);
+        if (done) {
+          const ok = done.rows.filter(r => r.status === 'passed').length;
+          card.append(el('p', `${ok} passed, ${done.rows.length - ok} failed at ${done.at}`));
+          const link = el('a', 'Open HTML report'); link.href = `/api-testing/report/${name}`; link.target = '_blank'; card.append(link);
+        }
+        for (const t of tests) {
+          const r = done?.rows.find(x => x.name === t.name);
+          const line = el('p', `${r ? (r.status === 'passed' ? '✅' : '❌') : '○'} ${t.title}${r ? ` (${r.time}s)` : ''}`);
+          if (r?.message) { const d = el('code', r.message); d.style.display = 'block'; line.append(d); }
+          card.append(line);
+        }
+        box.append(card);
+      }
+    }
+  }
+  const start = async e => {
+    const name = e.target.dataset?.run; if (!name) return;
+    e.target.disabled = true;
+    const res = await fetch(`/api-testing/run/${name}`, { method: 'POST', headers: { 'X-CSRF': csrf } });
+    if (!res.ok) note.textContent = (await res.json()).detail;
+    else refresh();
+  };
+  box.addEventListener('click', start);
+  all.addEventListener('click', start);
+  refresh(); timer = setInterval(refresh, 2500);
+})();
+}</script>
+{% endif %}
+~~~~
+
+### FILE: app/templates/base.html
+
+~~~~
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HRM Practice Hub</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
+  <link rel="stylesheet" href="/static/css/app.css?v=12">
+</head>
+<body>
+  <nav>
+    <b class="brand">HRM Hub</b>
+    {% set path = request.url.path %}
+    {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Automation','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/quality','quality','Dashboard','/quality'), ('/documentation','docs','Docs','/documentation')] %}
+    <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
+    {% if request.session.user %}<a href="/logout" data-testid="nav-logout">Log out</a>{% else %}<a href="/login" data-testid="nav-login">Log in</a>{% endif %}
+    <details class="theme">
+      <summary id="theme-toggle" data-testid="theme-select">Theme</summary>
+      <div id="theme-menu">
+        <button type="button" data-value="auto" data-testid="theme-auto">Auto</button>
+        <button type="button" data-value="christmas" data-testid="theme-christmas">Christmas</button>
+        <button type="button" data-value="winter" data-testid="theme-winter">Winter</button>
+        <button type="button" data-value="summer" data-testid="theme-summer">Summer</button>
+        <button type="button" data-value="off" data-testid="theme-off">No effects</button>
+      </div>
+    </details>
+  </nav>
+  <main>{% block content %}{% endblock %}</main>
+  <footer>
+    <div class="cols">
+      <div><b class="brand">HRM Hub</b><p>A practice app for UI, API and AI-assisted testing.</p></div>
+      {% for title, links in [('Practice', [('UI automation','/automation'),('API testing','/api-testing'),('AI automation','/ai')]),
+        ('API', [('Swagger docs','/docs'),('API reference','/redoc'),('Postman collection','/static/postman/hrm-api-lab.json')]),
+        ('Learn', [('Playwright','https://playwright.dev/python/'),('Postman docs','https://learning.postman.com/'),('FastAPI','https://fastapi.tiangolo.com/'),('Gemini API','https://ai.google.dev/')]),
+        ('Account', [('Log out','/logout') if request.session.user else ('Log in','/login'),('Coming soon','/future')])] %}
+      <div><h4>{{ title }}</h4>{% for label, url in links %}<a href="{{ url }}">{{ label }}</a>{% endfor %}</div>{% endfor %}
+    </div>
+    {% set s = site() %}
+    <div class="bottom" data-testid="credits">
+      <span>© 2026 HRM Practice Hub. Sample data only.</span>
+      <span>Built by <strong>{{ s.name or 'the project owner' }}</strong> with Claude. No hand-written code.</span>
+      <span class="row">{% if s.github %}<a href="{{ s.github }}" target="_blank" rel="noopener" data-testid="owner-github">GitHub profile</a>{% endif %}{% if s.chat %}<a href="{{ s.chat }}" target="_blank" rel="noopener">Build chat</a>{% endif %}<a href="#">Back to top</a></span>
+    </div>
+  </footer>
+  <canvas id="season" aria-hidden="true"></canvas>
+  <div id="season-hint" data-testid="snow-hint" hidden>Move through the snow to kick it. Drag to scoop a ball and throw it. Double-click a ball to burst it.
+    <button type="button" id="hint-close" aria-label="Close tip" data-testid="snow-hint-close">✕</button></div>
+  <script src="/static/js/themes.js?v=4"></script>
+  <script src="/static/js/motion.js?v=2"></script>
+  <script src="/static/js/router.js?v=1"></script>
+</body>
+</html>
+~~~~
+
+### FILE: app/templates/dashboard.html
+
+~~~~
+{% extends "base.html" %}{% block content %}
+<h1 data-testid="dashboard-title">Dashboard</h1>
+<p>Signed in as {{ request.session.user }}. <a href="/logout" data-testid="logout">Log out</a></p>
+<p><a href="/employees" data-testid="link-employees">Employees</a> and <a href="/leave" data-testid="link-leave">leave</a></p>
+<h2 data-testid="employee-count">{{ employees|length }} employees</h2>
+<div class="scroll"><table data-testid="employee-table">
+  <tr><th>Name</th><th>Department</th><th>Job title</th></tr>
+  {% for e in employees %}<tr><td>{{ e.first_name }} {{ e.last_name }}</td><td>{{ e.department }}</td><td>{{ e.job_title }}</td></tr>{% endfor %}
+</table></div>
 {% endblock %}
 ~~~~
 
@@ -1460,11 +2562,13 @@ def create(body: EmployeeIn, ...):</pre></div>
 <div class="hero"><h1 data-testid="docs-title">Project documentation</h1>
 <p>Give this file to any AI assistant to explain the whole project.</p>
 <a class="button" href="/static/docs/HRM_Practice_Hub_Documentation.md" download data-testid="download-docs">Download documentation</a></div>
+{% from "_story.html" import story %}
+<div class="stories">{{ story("Start here", "Three ways to use this document", "It explains the whole project in one file.", ["Read it to prepare for an interview", "Share it with a teammate", "Give it to an AI assistant as context"], ["Idea and design", "Pages and data", "Source code"]) }}</div>
 <article class="card answer" id="doc" style="max-width:none;overflow-wrap:anywhere">Loading…</article>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
-<script>
+<script>{
 (async () => {
   const box = document.getElementById('doc');
   try {
@@ -1477,670 +2581,247 @@ def create(body: EmployeeIn, ...):</pre></div>
     await mermaid.run({ nodes: box.querySelectorAll('.mermaid') });
   } catch (e) { if (box.textContent === 'Loading…') box.textContent = 'Could not display it here. Use the download button.'; }
 })();
-</script>
+}</script>
 {% endblock %}
 ~~~~
 
-### FILE: app/site.json
+### FILE: app/templates/framework.html
 
 ~~~~
-{
-  "name": "Shashi Srivastava",
-  "github": "https://github.com/Shashi-Srivastav",
-  "chat": ""
-}
+{% extends "base.html" %}{% block content %}
+<div class="hero"><h1 data-testid="framework-title">Automation framework</h1>
+<p>UI automation with Python, pytest, Playwright and the Page Object Model.</p>
+{% if has_report %}<a class="button" href="/framework/report" data-testid="full-report">Open full HTML report</a>{% endif %}</div>
+<div class="cards">{% for n, l in [(results|length,'tests'),(passed,'passed'),(failed,'failed')] %}<div class="card" style="text-align:center"><h1>{{ n }}</h1><p>{{ l }}</p></div>{% endfor %}</div>
+<p><span class="pill">{{ source }}</span> Tests in the planted bugs file are meant to fail.</p>
+<div class="scroll" style="max-height:30rem;overflow:auto"><table data-testid="results"><tr><th>Test</th><th>File</th><th>Seconds</th><th>Result</th></tr>
+{% for r in results %}<tr><td>{{ r.name }}</td><td>{{ r.file }}</td><td>{{ r.time }}</td><td style="color:{{ '#1f9d55' if r.status == 'passed' else '#e5484d' }};font-weight:700">{{ r.status }}{{ ' (planted bug)' if r.planted and r.status == 'failed' }}</td></tr>{% endfor %}</table></div>
+<h2>How a run works</h2>
+<div class="cards">{% for t, d in [('Start','conftest.py starts the app if needed and logs in once.'),('Act','Page objects click and type.'),('Assert','Tests check results with automatic waiting.'),('Report','HTML, JUnit XML, screenshots, traces and defects.md.')] %}<div class="card"><h2>{{ t }}</h2><p>{{ d }}</p></div>{% endfor %}</div>
+<h2>Run it</h2>
+<div class="code"><pre>powershell -ExecutionPolicy Bypass -File .\automation\run.ps1
+powershell -ExecutionPolicy Bypass -File .\automation\run.ps1 bug</pre></div>
+<p>Each run replaces the results, so run the default suite last to show passing tests.</p>
+<h2>The code</h2>
+{% for f in files %}<h2><code>{{ f.path }}</code></h2><div class="code"><pre style="max-height:22rem;overflow:auto">{{ f.text }}</pre></div>{% endfor %}
+{% endblock %}
 ~~~~
 
-### FILE: app/static/css/app.css
+### FILE: app/templates/home.html
 
 ~~~~
-:root{color-scheme:light dark;--bg:#f7f8fc;--card:#fff;--ink:#171a2b;--muted:#5d637e;--line:#e3e5f0;--brand:#5146e5;--brand2:#8b3ff0;--soft:#efeefd;--code:#282c34;--shadow:0 1px 2px #1a1c4010,0 12px 32px #1a1c400d}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1120;--card:#181b2e;--ink:#eceefa;--muted:#a3a8c4;--line:#2b2f49;--brand:#7c72ff;--brand2:#a866ff;--soft:#26254a;--code:#0a0c16;--shadow:none}}
-*{box-sizing:border-box}
-body{margin:0;font:15.5px/1.65 "Plus Jakarta Sans","Segoe UI",sans-serif;background:radial-gradient(60rem 28rem at 50% -8rem,var(--soft),transparent) var(--bg);color:var(--ink);min-height:100vh}
-nav{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem;padding:.7rem 1.5rem;background:color-mix(in srgb,var(--card) 80%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-.brand{font-weight:800;margin-right:auto;background:linear-gradient(90deg,var(--brand),var(--brand2));-webkit-background-clip:text;color:transparent;font-size:1.15rem}
-nav a{color:var(--muted);text-decoration:none;font-weight:600;padding:.4rem .85rem;border-radius:99px}
-nav a:hover,nav a.on{background:var(--soft);color:var(--brand)}
-main{max-width:72rem;margin:auto;padding:3rem 1.25rem}
-a{color:var(--brand)}
-h1{font-size:clamp(1.9rem,4.5vw,3rem);line-height:1.12;letter-spacing:-.035em;margin:0 0 .75rem}
-h2{font-size:1.2rem;letter-spacing:-.015em;margin:1.75rem 0 .75rem}
-p{color:var(--muted)}
-.hero{text-align:center;max-width:44rem;margin:1rem auto 3rem}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1.25rem;margin:1.5rem 0}
-.card,aside,section,fieldset,.box,dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px}
-.card,section{padding:1.75rem;box-shadow:var(--shadow)}
-.card{text-decoration:none}.card h2{margin-top:0}
-a.card{transition:transform .2s,border-color .2s}a.card:hover{transform:translateY(-3px);border-color:var(--brand)}
-form{display:grid;gap:1rem;max-width:22rem}form.card{max-width:none;align-content:start}
-label{font-weight:600;font-size:.92rem}
-input,select,textarea{display:block;width:100%;margin-top:.3rem;padding:.7rem .85rem;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px}
-input[type=checkbox],input[type=radio]{display:inline;width:auto;accent-color:var(--brand)}
-input[type=range]{padding:0;accent-color:var(--brand)}
-:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:2px}
-button,.button{display:inline-block;font:600 .95rem inherit;font-family:inherit;color:#fff;background:linear-gradient(135deg,var(--brand),var(--brand2));border:0;border-radius:12px;padding:.7rem 1.2rem;text-decoration:none;cursor:pointer}
-button:hover,.button:hover{filter:brightness(1.1)}button:disabled{opacity:.45;cursor:not-allowed}
-code{font-family:"JetBrains Mono",Consolas,monospace;font-size:.88em;background:var(--soft);padding:.12rem .35rem;border-radius:6px}
-.pill{display:inline-block;background:var(--soft);color:var(--brand);border-radius:99px;padding:.2rem .85rem;font-size:.85rem;font-weight:600}
-.answer{max-width:54rem;margin:2rem auto}
-.answer h3{font-size:1.15rem;margin:1.75rem 0 .5rem;padding-bottom:.4rem;border-bottom:1px solid var(--line)}
-.answer p,.answer li{color:var(--ink);margin:.45rem 0}.answer li::marker{color:var(--brand)}
-.code{margin:1rem 0;border-radius:14px;overflow:hidden;background:var(--code);color:#dfe3ee}
-.code header{display:flex;justify-content:space-between;align-items:center;padding:.4rem .5rem .4rem 1rem;border-bottom:1px solid #ffffff1a;font-size:.82rem}
-.code pre{margin:0;overflow:auto;padding:1rem}.code pre code{background:none;padding:0}
-.code .copy{padding:.25rem .8rem;font-size:.8rem;background:#ffffff1f}
-.error{color:#e5484d}
-.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
-table{width:100%;border-collapse:collapse}
-th,td{text-align:left;padding:.8rem;border-bottom:1px solid var(--line)}th{background:var(--soft)}tbody tr:hover{background:var(--soft)}
-.hub{display:flex;gap:1.25rem;align-items:flex-start}
-aside{display:grid;gap:.25rem;min-width:13rem;padding:.75rem;position:sticky;top:5rem}
-aside a{padding:.6rem .85rem;border-radius:12px;text-decoration:none;color:var(--muted);font-weight:600}
-aside a.on{background:var(--soft);color:var(--brand)}
-section{flex:1;min-width:0}
-.row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;max-width:none}.row input{width:auto;margin:0}
-.grid{grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));max-width:none;margin-bottom:1.5rem}
-.box{border:2px dashed var(--line);padding:1rem}.long{height:8rem;overflow:auto}
-.msg{padding:.75rem 1rem;border-radius:12px;background:#22a06b22;color:var(--ink)}
-.tip span{display:none;margin-left:1rem;background:var(--ink);color:var(--bg);padding:.2rem .6rem;border-radius:8px}.tip:hover span,.tip:focus span{display:inline}
-.toast{position:fixed;right:1rem;bottom:1rem;background:var(--ink);color:var(--bg);padding:1rem 1.25rem;border-radius:12px}
-dialog{padding:1.5rem}iframe{width:100%;background:#fff;border:1px solid var(--line);border-radius:12px}
-@media(max-width:46rem){.hub{flex-direction:column;align-items:stretch}aside{position:static}nav{position:static}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-body{display:flex;flex-direction:column}main{width:100%;flex:1}
-footer{background:var(--card);border-top:1px solid var(--line);padding:3rem 1.25rem 1.5rem}
-.cols,.bottom{max-width:69.5rem;margin:auto}
-.cols{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:2rem}
-footer h4{margin:0 0 .6rem}footer .cols a{display:block;padding:.2rem 0;color:var(--muted);text-decoration:none}footer a:hover{text-decoration:underline}
-.bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem;margin-top:2rem;padding-top:1.25rem;border-top:1px solid var(--line);color:var(--muted);font-size:.88rem}
-@media(max-width:46rem){.cols{grid-template-columns:1fr 1fr}}
-.bottom{align-items:center}.bottom .row{gap:1rem}
-.answer pre:not(.mermaid){overflow:auto;max-height:28rem;background:var(--code);color:#dfe3ee;padding:1rem;border-radius:12px}
-.answer pre code{background:none;padding:0}
-.card>.code,main>.code pre{margin:0}
-#season{position:fixed;inset:0;pointer-events:none;z-index:4}
-#season-hint{position:fixed;left:.75rem;bottom:.75rem;z-index:6;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:.2rem .8rem;font-size:.8rem}
-#season-hint[hidden]{display:none}
-.theme{position:relative}
-.theme summary{list-style:none;cursor:pointer;font-weight:600;color:var(--brand);background:var(--soft);padding:.4rem .9rem;border-radius:99px}
-.theme summary::-webkit-details-marker{display:none}
-#theme-menu{position:absolute;right:0;top:calc(100% + .5rem);display:grid;gap:.2rem;min-width:11rem;padding:.4rem;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px #1a1c4026}
-#theme-menu button{background:none;color:var(--ink);text-align:left;padding:.5rem .8rem}
-#theme-menu button:hover{background:var(--soft);color:var(--brand)}
-#theme-menu button[aria-pressed=true]{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff}
-@media(max-width:46rem){#theme-menu{left:0;right:auto}}
-~~~~
-
-### FILE: app/static/css/hub.css
-
-~~~~
-/* styles moved to app.css */
-~~~~
-
-### FILE: app/static/js/hub.js
-
-~~~~
-const $ = id => document.getElementById(id);
-const on = (id, event, fn) => $(id)?.addEventListener(event, fn);
-const say = text => $('result').textContent = text;
-
-on('sort', 'click', () => {
-  const body = $('people').tBodies[0];
-  body.dataset.dir = body.dataset.dir === '1' ? '-1' : '1';
-  [...body.rows].sort((a, b) => body.dataset.dir * a.cells[0].textContent.localeCompare(b.cells[0].textContent))
-    .forEach(row => body.append(row));
+{% extends "base.html" %}{% block content %}
+<div class="hero"><h1>A practice HR app, built to be tested</h1>
+<p>One project for UI automation, API testing and AI-assisted testing.</p>
+{% if request.session.user %}<a class="button" href="/logout" data-testid="home-logout">Log out</a>{% else %}<a class="button" href="/login" data-testid="home-login">Log in</a>
+<p>Demo account: <code>admin</code> / <code>admin123</code></p>{% endif %}</div>
+{% for tag, title, text, points, art, url in [
+ ('UI automation','A screen made for real tests','An HR style app with stable test IDs, fake data and every common control.',['Employee and leave CRUD','Dropdowns, popups, frames, drag and drop','Planted bugs your assertions should catch'],['Employees','+ Add employee','Asha · QA · Edit','Ben · HR · Delete'],'/automation'),
+ ('API testing','Practise with Postman','A separate database, so you can create and delete freely.',['GET, POST, PUT, PATCH, DELETE','Token and API key login','Ready collection with assertions'],['POST /api/lab/employees','201 Created','"salary": 55000','✓ status is 201'],'/api-testing'),
+ ('AI automation','A drafting partner for testers','AI writes a first draft and you check it.',['Test cases from a requirement','Likely causes of a failed test','Daily limit to protect the API key'],['Requirement','Generate test cases','1. Valid login','2. Wrong password'],'/ai'),
+ ('Framework','Tests that run by themselves','Python, pytest and Playwright using the Page Object Model.',['Smoke, functional and bug suites','HTML report and defect log','Runs in GitHub Actions'],['pytest -m "not bug"','✓ test_create','✓ test_delete','HTML report ready'],'/framework')] %}
+<div class="story">
+  <div class="scene" aria-hidden="true"><div class="screen"><div class="dots"><i></i><i></i><i></i></div>{% for line in art %}<div class="line">{{ line }}</div>{% endfor %}</div></div>
+  <div><span class="pill">{{ tag }}</span><h2>{{ title }}</h2><p>{{ text }}</p><ul>{% for p in points %}<li>{{ p }}</li>{% endfor %}</ul><a href="{{ url }}">Explore {{ tag }} →</a></div>
+</div>
+{% endfor %}
+<div class="hero"><h2>How it fits together</h2><p>Six steps from first click to shared report. Pick one.</p></div>
+{% set steps = [('Explore', 'Learn the app like a user', 'Open the UI pages and try every control. Note what should happen.', ['Add an employee', 'Trigger each popup', 'Spot a planted bug']), ('Design', 'Write test cases first', 'Turn behaviour into positive, negative and edge cases.', ['Valid login', 'Wrong password', 'Empty fields']), ('Automate UI', 'Let Playwright click for you', 'Page objects hold the actions and tests hold the checks.', ['pages/login_page.py', 'tests/test_login.py', 'run.ps1']), ('Test the API', 'Check the layer underneath', 'pytest and requests call the same data the screens use.', ['201 on create', '409 on duplicate', '401 without token']), ('Measure', 'Read the dashboard', 'Compare results by area and watch response times under load.', ['Pass and fail counts', '95th percentile', 'Slowest tests']), ('Share', 'Publish your work', 'Push to GitHub so the UI tests run automatically.', ['git commit', 'GitHub Actions', 'Download the report'])] %}
+<div class="steps">{% for n, t, d, items in steps %}<button type="button" data-step="{{ loop.index0 }}" data-testid="step-{{ loop.index }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ loop.index }}. {{ n }}</button>{% endfor %}</div>
+<div class="progress"><i id="bar" style="width:16.6%"></i></div>
+{% for n, t, d, items in steps %}<div class="journey" data-panel="{{ loop.index0 }}" {{ 'hidden' if not loop.first }}>
+  <div><h2>{{ t }}</h2><p>{{ d }}</p></div>
+  <div class="cards">{% for x in items %}<div class="card">✓ {{ x }}</div>{% endfor %}</div></div>{% endfor %}
+<h2 style="text-align:center">Try a challenge</h2>
+<div class="cards">{% for t, d, url in [('Bug hunt','Find all 8 UI defects.','/automation/bugs'),('CRUD race','Add, edit and delete an employee by script.','/automation/employees'),('Status codes','Make the API return 409, then 422.','/api-testing'),('Stress it','Run a load test and explain the p95.','/quality')] %}<a class="card" href="{{ url }}"><h2>{{ t }}</h2><p>{{ d }}</p><span class="pill">Start →</span></a>{% endfor %}</div>
+<script>{
+document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-step]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== b.dataset.step);
+  document.getElementById('bar').style.width = (+b.dataset.step + 1) / 6 * 100 + '%';
 });
-on('demo', 'submit', e => {
-  e.preventDefault();
-  const data = {};
-  new FormData(e.target).forEach((v, k) => (data[k] ||= []).push(v.name ?? v));
-  $('out').textContent = JSON.stringify(data, null, 2);
-});
-on('demo', 'reset', () => $('out').textContent = '');
-
-on('single', 'click', () => say('Clicked'));
-on('double', 'dblclick', () => say('Double clicked'));
-on('context', 'contextmenu', e => { e.preventDefault(); say('Right clicked'); });
-on('alert', 'click', () => { alert('Hello from alert'); say('Alert closed'); });
-on('confirm', 'click', () => say(confirm('Continue?') ? 'Accepted' : 'Dismissed'));
-on('prompt', 'click', () => say('Prompt value: ' + prompt('Your name?')));
-on('delay', 'click', () => setTimeout(() => $('later').innerHTML = '<button data-testid="delayed">I appeared</button>', 3000));
-on('enable', 'click', () => setTimeout(() => { $('target').disabled = false; $('target').textContent = 'Enabled button'; }, 3000));
-on('target', 'click', () => say('Enabled button clicked'));
-on('toast', 'click', () => {
-  const t = document.createElement('div');
-  t.className = 'toast'; t.dataset.testid = 'toast'; t.textContent = 'Saved successfully';
-  document.body.append(t); setTimeout(() => t.remove(), 3000);
-});
-on('window', 'click', () => window.open('/', '_blank', 'width=500,height=500'));
-
-on('open', 'click', () => $('modal').showModal());
-on('close', 'click', () => $('modal').close());
-document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => $('panel').textContent = b.dataset.tab);
-on('drag', 'dragstart', e => e.dataTransfer.setData('text', 'item'));
-on('drop', 'dragover', e => e.preventDefault());
-on('drop', 'drop', e => { e.preventDefault(); $('drop').textContent = 'Dropped!'; });
-on('add', 'click', () => $('list').insertAdjacentHTML('beforeend', `<li>Item ${$('list').children.length + 1}</li>`));
-on('remove', 'click', () => $('list').lastElementChild?.remove());
-on('load', 'click', () => { $('loaded').textContent = 'Loading...'; setTimeout(() => $('loaded').textContent = 'Data loaded', 3000); });
-if ($('shadow')) $('shadow').attachShadow({ mode: 'open' }).innerHTML = '<input data-testid="shadow-input" placeholder="Inside shadow DOM">';
-
-// Deliberate defects for the Bugs section. Do not fix.
-on('b-count', 'click', () => $('b-num').textContent = +$('b-num').textContent + 2);
-on('b-send', 'click', () => $('b-msg').textContent = $('b-mail').value ? 'Subscribed' : 'Enter an email');
-on('b-all', 'change', e => [...document.querySelectorAll('.b-item')].slice(0, -1).forEach(b => b.checked = e.target.checked));
-on('b-sort', 'click', () => [...$('b-list').children].sort((a, b) => a.textContent.localeCompare(b.textContent)).forEach(li => $('b-list').append(li)));
-on('b-save', 'click', () => $('b-saved').textContent = 'Error: not saved');
+}</script>
+{% endblock %}
 ~~~~
 
-### FILE: app/static/js/themes.js
+### FILE: app/templates/hub.html
 
 ~~~~
-(() => {
-  const picker = document.getElementById('theme-menu');
-  const toggle = document.getElementById('theme-toggle');
-  const canvas = document.getElementById('season');
-  const hint = document.getElementById('season-hint');
-  const c = canvas.getContext('2d');
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W, H, theme, choice, bits = [], pile = [], balls = [], t = 0;
+{% extends "base.html" %}{% block content %}
+<link rel="stylesheet" href="/static/css/hub.css">
+<div class="hub">
+<aside>
+  {% for key, label in sections.items() %}<a href="/automation/{{ key }}" data-testid="menu-{{ key }}" class="{{ 'on' if key == section }}">{{ label }}</a>{% endfor %}
+  <a href="/logout" data-testid="logout">Log out</a>
+</aside>
+<section>
+<h1 data-testid="page-title">{{ sections[section] }}</h1>
+{% if msg %}<p class="msg" role="status" data-testid="message">{{ msg }}</p>{% endif %}
 
-  const read = () => { try { return localStorage.getItem('season'); } catch { return null; } };
-  const auto = () => {
-    if (navigator.webdriver) return 'off'; // keeps automated test runs clean
-    const m = new Date().getMonth();
-    return m === 11 ? 'christmas' : m < 2 ? 'winter' : m >= 3 && m <= 5 ? 'summer' : 'off';
-  };
-  const rand = (a, b) => a + Math.random() * (b - a);
-  const make = anywhere => ({ x: rand(0, W), y: anywhere ? rand(0, H) : -20, r: rand(1.5, 3), s: rand(.4, 1), a: rand(0, 6) });
+{% if section == "employees" %}
+<form class="row"><input name="q" value="{{ q }}" placeholder="Name or department" data-testid="search-input"><button data-testid="search-button">Search</button><a href="/automation/employees" data-testid="search-reset">Reset</a></form>
+<form method="post" action="/automation/employees/sample"><button data-testid="load-sample-employees">Load sample employees</button></form>
+<h2>{{ 'Edit' if editing else 'Add' }} employee</h2>
+<form method="post" action="/automation/employees" class="grid">
+  <input type="hidden" name="id" value="{{ editing.id if editing else 0 }}">
+  {% for f, label in [('first_name','First name'),('last_name','Last name'),('email','Email'),('job_title','Job title')] %}
+  <label>{{ label }}<input name="{{ f }}" type="{{ 'email' if f == 'email' else 'text' }}" required value="{{ editing[f] if editing }}" data-testid="emp-{{ f }}"></label>{% endfor %}
+  <label>Department<select name="department" data-testid="emp-department">{% for d in ['QA','HR','IT','Sales','Finance'] %}<option {{ 'selected' if editing and editing.department == d }}>{{ d }}</option>{% endfor %}</select></label>
+  <label>Custom department (optional)<input name="custom_department" maxlength="40" placeholder="Overrides the list" value="{{ editing.department if editing and editing.department not in ['QA','HR','IT','Sales','Finance'] }}" data-testid="emp-custom-department"></label>
+  <button data-testid="emp-save">Save employee</button>
+</form>
+<div class="scroll"><table id="people" data-testid="employee-table">
+  <thead><tr><th><button type="button" id="sort" data-testid="sort-name">Name ↕</button></th><th>Email</th><th>Department</th><th>Job title</th><th>Actions</th></tr></thead>
+  <tbody>{% for e in employees %}<tr data-testid="employee-row"><td>{{ e.first_name }} {{ e.last_name }}</td><td>{{ e.email }}</td><td>{{ e.department }}</td><td>{{ e.job_title }}</td>
+  <td class="row"><a href="?edit={{ e.id }}" data-testid="edit-{{ e.id }}">Edit</a><form method="post" action="/automation/employees/{{ e.id }}/delete" onsubmit="return confirm('Delete this employee?')"><button data-testid="delete-{{ e.id }}">Delete</button></form></td></tr>
+  {% else %}<tr><td colspan="5">No employees found.</td></tr>{% endfor %}</tbody>
+</table></div>
 
-  function start() {
-    theme = choice === 'auto' ? auto() : choice;
-    W = canvas.width = innerWidth; H = canvas.height = innerHeight;
-    const count = { christmas: 60, winter: 28, summer: 14 }[theme] || 0;
-    bits = Array.from({ length: Math.round(Math.min(count, W / 14)) }, () => make(true));
-    pile = new Array(Math.ceil(W / 8) + 1).fill(0);
-    balls = [];
-    hint.hidden = theme !== 'christmas';
-  }
+{% elif section == "leave" %}
+<form method="post" action="/automation/leave/sample"><button data-testid="load-sample-leave">Load sample leave requests</button></form>
+<form method="post" action="/automation/leave" class="grid" style="margin-top:1rem">
+  <label>Employee<select name="employee_id" required data-testid="leave-employee">{% for id, n in names.items() %}<option value="{{ id }}">{{ n }}</option>{% endfor %}</select></label>
+  <label>Start date<input type="date" name="start_date" required data-testid="leave-start"></label>
+  <label>End date<input type="date" name="end_date" required data-testid="leave-end"></label>
+  <label>Reason<textarea name="reason" required data-testid="leave-reason"></textarea></label>
+  <button data-testid="leave-submit">Request leave</button>
+</form>
+<div class="scroll"><table data-testid="leave-table"><tr><th>Employee</th><th>Dates</th><th>Reason</th><th>Status</th><th>Actions</th></tr>
+{% for l in leaves %}<tr data-testid="leave-row"><td>{{ names.get(l.employee_id) }}</td><td>{{ l.start_date }} to {{ l.end_date }}</td><td>{{ l.reason }}</td><td data-testid="status-{{ l.id }}">{{ l.status }}</td><td class="row">{% for s, t in [('approved','Approve'),('rejected','Reject')] %}<form method="post" action="/automation/leave/{{ l.id }}/{{ s }}"><button data-testid="{{ s }}-{{ l.id }}">{{ t }}</button></form>{% endfor %}</td></tr>{% endfor %}
+</table></div>
 
-  function circle(x, y, r, fill, line) {
-    c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = fill; c.fill();
-    if (line) { c.strokeStyle = line; c.stroke(); }
-  }
+{% elif section == "forms" %}
+<form id="demo" class="grid">
+  <label>Text<input name="text" data-testid="text"></label>
+  <label>Password<input type="password" name="password" data-testid="password"></label>
+  <label>Number<input type="number" name="number" data-testid="number"></label>
+  <label>Date<input type="date" name="date" data-testid="date"></label>
+  <label>Text area<textarea name="area" data-testid="textarea"></textarea></label>
+  <label>Dropdown<select name="country" data-testid="dropdown"><option value="">Choose</option><option>India</option><option>Japan</option><option>Philippines</option></select></label>
+  <label>Multi select<select name="skills" multiple data-testid="multiselect"><option>Python</option><option>Java</option><option>SQL</option></select></label>
+  <label>Auto suggest<input name="city" list="cities" data-testid="autosuggest"><datalist id="cities"><option>Ludhiana<option>Delhi<option>Mumbai</datalist></label>
+  <fieldset><legend>Checkboxes</legend>{% for c in ['Reading','Music','Sports'] %}<label><input type="checkbox" name="hobby" value="{{ c }}" data-testid="check-{{ c|lower }}"> {{ c }}</label>{% endfor %}</fieldset>
+  <fieldset><legend>Radio buttons</legend>{% for r in ['Full time','Part time'] %}<label><input type="radio" name="type" value="{{ r }}" data-testid="radio-{{ loop.index }}"> {{ r }}</label>{% endfor %}</fieldset>
+  <label>Slider<input type="range" name="slider" data-testid="slider"></label>
+  <label>File upload<input type="file" name="file" multiple data-testid="upload"></label>
+  <label>Read only<input value="Cannot edit" readonly data-testid="readonly"></label>
+  <label>Disabled<input disabled data-testid="disabled"></label>
+  <button data-testid="form-submit">Submit form</button><button type="reset" data-testid="form-reset">Reset form</button>
+</form>
+<pre id="out" data-testid="form-result"></pre>
 
-  // Six-armed stellar dendrite, the shape of a real star snow crystal.
-  function crystal(p) {
-    const R = p.r * 3.5;
-    c.save(); c.translate(p.x, p.y); c.rotate(p.a);
-    c.strokeStyle = 'rgba(70,160,220,.65)'; c.lineWidth = 1;
-    for (let arm = 0; arm < 6; arm++) {
-      c.rotate(Math.PI / 3);
-      c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -R);
-      for (const at of [.45, .72]) {
-        const side = R * (1 - at) * .7;
-        c.moveTo(-side, -R * at - side); c.lineTo(0, -R * at); c.lineTo(side, -R * at - side);
-      }
-      c.stroke();
-    }
-    c.restore();
-  }
+{% elif section == "actions" %}
+<div class="row">{% for id, t in [('single','Click'),('double','Double click'),('context','Right click'),('alert','Show alert'),('confirm','Show confirm'),('prompt','Show prompt'),('delay','Show delayed button'),('enable','Enable in 3 seconds'),('toast','Show toast'),('window','Open new window')] %}<button id="{{ id }}" data-testid="btn-{{ id }}">{{ t }}</button>{% endfor %}
+<button id="target" disabled data-testid="btn-target">Disabled button</button></div>
+<div id="later"></div><p id="result" data-testid="action-result">No action yet</p>
+<div class="tip" tabindex="0" data-testid="hover">Hover over me<span data-testid="tooltip">Tooltip text</span></div>
+<p><a href="/" target="_blank" data-testid="new-tab">Open new tab</a> · <a download="sample.txt" href="data:text/plain,Practice%20file" data-testid="download">Download file</a></p>
 
-  function summer() {
-    const x = W, y = (document.querySelector('nav')?.offsetHeight || 60) + 40;
-    const glow = c.createRadialGradient(x, y, 20, x, y, 220);
-    glow.addColorStop(0, 'rgba(255,183,3,.18)'); glow.addColorStop(1, 'rgba(255,140,0,0)');
-    c.fillStyle = glow; c.fillRect(x - 220, y - 220, 220, 440);
-    c.strokeStyle = 'rgba(255,183,3,.8)'; c.lineWidth = 3;
-    for (let i = 0; i < 14; i++) {
-      const a = i * Math.PI / 7 + (still ? 0 : t / 300);
-      c.beginPath(); c.moveTo(x + Math.cos(a) * 42, y + Math.sin(a) * 42); c.lineTo(x + Math.cos(a) * 56, y + Math.sin(a) * 56); c.stroke();
-    }
-    c.lineWidth = 1; circle(x, y, 34, '#ffc83d'); // centred on the edge, so half is visible
-  }
-
-  function draw() {
-    t += 1;
-    c.clearRect(0, 0, W, H);
-    for (const p of bits) {
-      if (!still) {
-        p.y += theme === 'summer' ? -p.s * .3 : p.s * .8;
-        p.x += Math.sin(t / 60 + p.a) * .3; p.a += .004;
-      }
-      const i = Math.max(0, Math.min(pile.length - 1, Math.round(p.x / 8)));
-      if (theme === 'christmas' && p.y > H - pile[i]) {
-        if (pile[i] < 28) for (let d = -2; d <= 2; d++) if (pile[i + d] !== undefined) pile[i + d] += (3 - Math.abs(d)) * .3;
-        Object.assign(p, make(false));
-      }
-      if (p.y < -25 || p.y > H + 20) Object.assign(p, make(false), theme === 'summer' ? { y: H } : {});
-      if (theme === 'christmas') circle(p.x, p.y, p.r, '#fff', '#9db8e0');
-      else if (theme === 'winter') crystal(p);
-      else circle(p.x, p.y, p.r, 'rgba(255,170,40,.35)');
-    }
-    if (theme === 'christmas') {
-      c.beginPath(); c.moveTo(0, H);
-      pile.forEach((h, i) => c.lineTo(i * 8, H - h));
-      c.lineTo(W, H); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#9db8e0'; c.stroke();
-      for (const b of balls) circle(b.x, H - b.r, b.r, '#fff', '#8fb0d8');
-    }
-    if (theme === 'summer') summer();
-    requestAnimationFrame(draw);
-  }
-
-  // Sweep the mouse along the bottom to roll the fallen snow into a ball.
-  addEventListener('pointermove', e => {
-    if (theme !== 'christmas' || e.clientY < H - 60) return;
-    let ball = balls.find(b => Math.abs(b.x - e.clientX) < b.r + 30);
-    let got = 0;
-    const mid = Math.round(e.clientX / 8);
-    for (let i = mid - 3; i <= mid + 3; i++) if (pile[i] > 0) { got += pile[i]; pile[i] = 0; }
-    if (!ball && got > 2) balls.push(ball = { x: e.clientX, r: 4 });
-    if (ball) { ball.x = e.clientX; ball.r = Math.min(45, Math.sqrt(ball.r * ball.r + got * 2)); }
-  });
-  addEventListener('dblclick', e => {
-    balls = balls.filter(b => Math.hypot(e.clientX - b.x, e.clientY - (H - b.r)) > b.r + 4);
-  });
-
-  function choose(value) {
-    choice = value;
-    picker.querySelectorAll('button').forEach(b => {
-      const on = b.dataset.value === value;
-      b.setAttribute('aria-pressed', on);
-      if (on) toggle.textContent = b.textContent + ' ▾';
-    });
-    start();
-  }
-  picker.addEventListener('click', e => {
-    const value = e.target.dataset.value;
-    if (!value) return;
-    try { localStorage.setItem('season', value); } catch {}
-    picker.parentElement.open = false;
-    choose(value);
-  });
-  addEventListener('click', e => { if (!e.target.closest('.theme')) picker.parentElement.open = false; });
-  addEventListener('resize', start);
-  const saved = read();
-  choose(['auto', 'christmas', 'winter', 'summer', 'off'].includes(saved) ? saved : 'auto');
-  draw();
-})();
+{% elif section == "bugs" %}
+<p>Every card below has a deliberate defect. Write a test for the requirement; it should fail.</p>
+<div class="cards">
+<div class="card"><h2>BUG-01 Cart total</h2><p>Requirement: total equals 120 + 80.</p><p>Total: <strong data-testid="bug-total">210</strong></p></div>
+<div class="card"><h2>BUG-02 Counter</h2><p>Requirement: each click adds 1.</p><button id="b-count" data-testid="bug-count-btn">Add</button> <strong id="b-num" data-testid="bug-count">0</strong></div>
+<div class="card"><h2>BUG-03 Email check</h2><p>Requirement: reject an email without @.</p><input id="b-mail" data-testid="bug-email"><button id="b-send" data-testid="bug-email-btn">Subscribe</button><p id="b-msg" data-testid="bug-email-msg"></p></div>
+<div class="card"><h2>BUG-04 Select all</h2><p>Requirement: ticks every box.</p><label><input type="checkbox" id="b-all" data-testid="bug-all"> Select all</label>{% for i in [1,2,3] %}<label><input type="checkbox" class="b-item" data-testid="bug-item-{{ i }}"> Item {{ i }}</label>{% endfor %}</div>
+<div class="card"><h2>BUG-05 Spelling</h2><p>Requirement: button reads “Submit”.</p><button data-testid="bug-label">Sumbit</button></div>
+<div class="card"><h2>BUG-06 Password</h2><p>Requirement: characters are hidden.</p><input type="text" data-testid="bug-password" value="secret123"></div>
+<div class="card"><h2>BUG-07 Sorting</h2><p>Requirement: numbers sort low to high.</p><button id="b-sort" data-testid="bug-sort-btn">Sort</button><ul id="b-list" data-testid="bug-list"><li>100</li><li>9</li><li>25</li></ul></div>
+<div class="card"><h2>BUG-08 Save button</h2><p>Requirement: saving shows “Saved”.</p><button id="b-save" data-testid="bug-save">Save</button><p id="b-saved" data-testid="bug-save-msg"></p></div>
+</div>
+{% else %}
+<h2>Modal</h2><button id="open" data-testid="modal-open">Open modal</button>
+<dialog id="modal" data-testid="modal"><p>This is a modal.</p><button id="close" data-testid="modal-close">Close</button></dialog>
+<h2>Tabs</h2><div class="row"><button data-tab="Personal details" data-testid="tab-1">Personal</button><button data-tab="Job details" data-testid="tab-2">Job</button></div><p id="panel" data-testid="tab-panel">Personal details</p>
+<h2>Accordion</h2><details data-testid="accordion"><summary>Company policy</summary><p>Hidden policy text.</p></details>
+<h2>Drag and drop</h2><div class="row"><div id="drag" class="box" draggable="true" data-testid="drag">Drag me</div><div id="drop" class="box" data-testid="drop">Drop here</div></div>
+<h2>Dynamic elements</h2><button id="add" data-testid="add-item">Add item</button> <button id="remove" data-testid="remove-item">Remove item</button><ul id="list" data-testid="item-list"></ul>
+<h2>Loading</h2><button id="load" data-testid="load">Load data</button><p id="loaded" data-testid="load-result"></p>
+<h2>Iframe</h2><iframe title="Practice frame" data-testid="iframe" srcdoc="<input placeholder='Inside iframe' data-testid='frame-input'> <button onclick=&quot;this.textContent='Clicked'&quot;>Frame button</button>"></iframe>
+<h2>Shadow DOM</h2><div id="shadow" data-testid="shadow-host"></div>
+<h2>Scrolling</h2><div class="box long" data-testid="scroll-box">{% for i in range(1, 31) %}<p>Row {{ i }}</p>{% endfor %}</div>
+{% endif %}
+</section></div>
+{% from "_story.html" import story %}
+<div class="stories">
+{{ story('Practise', 'Find it by test ID', 'Every control here has a stable data-testid, so a test can locate it reliably.', ['Right click a control and choose Inspect', 'Copy its data-testid', 'Use get_by_test_id in Playwright'], ['<input data-testid="text">', 'page.get_by_test_id("text")', '.fill("hello")']) }}
+{{ story('Assert', 'Check what the user sees', 'An action alone proves nothing. Follow it with an expectation.', ['expect() waits automatically', 'Avoid fixed sleeps', 'Create your own data and clean it up'], ['Click: Save employee', 'expect(message)', 'to_have_text("Employee saved")']) }}
+</div>
+<script src="/static/js/hub.js?v=2"></script>
+{% endblock %}
 ~~~~
 
-### FILE: app/static/postman/hrm-api-lab.json
+### FILE: app/templates/login.html
 
 ~~~~
-{
- "info": {
-  "name": "HRM API Lab",
-  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
- },
- "variable": [
-  {
-   "key": "baseUrl",
-   "value": "http://127.0.0.1:8000"
-  },
-  {
-   "key": "token",
-   "value": ""
-  },
-  {
-   "key": "id",
-   "value": ""
-  }
- ],
- "item": [
-  {
-   "name": "01 Get token",
-   "request": {
-    "method": "POST",
-    "url": "{{baseUrl}}/api/lab/token",
-    "header": [
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "body": {
-     "mode": "raw",
-     "raw": "{\"username\": \"lab\", \"password\": \"lab123\"}"
-    }
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "pm.test('status is 200', () => pm.response.to.have.status(200));",
-       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
-       "pm.collectionVariables.set('token', pm.response.json().token);"
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "02 Reset data",
-   "request": {
-    "method": "POST",
-    "url": "{{baseUrl}}/api/lab/reset",
-    "header": [
-     {
-      "key": "Authorization",
-      "value": "Bearer {{token}}"
-     }
-    ]
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "pm.test('status is 200', () => pm.response.to.have.status(200));",
-       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
-       ""
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "03 List with query params",
-   "request": {
-    "method": "GET",
-    "url": "{{baseUrl}}/api/lab/employees?department=QA&sort=salary&order=desc&page=1&limit=5",
-    "header": [
-     {
-      "key": "Authorization",
-      "value": "Bearer {{token}}"
-     }
-    ]
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "pm.test('status is 200', () => pm.response.to.have.status(200));",
-       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
-       "pm.test('only QA', () => pm.response.json().data.forEach(x => pm.expect(x.department).to.eql('QA')));",
-       "pm.test('total header', () => pm.response.to.have.header('X-Total-Count'));"
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "04 Create",
-   "request": {
-    "method": "POST",
-    "url": "{{baseUrl}}/api/lab/employees",
-    "header": [
-     {
-      "key": "Authorization",
-      "value": "Bearer {{token}}"
-     },
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "body": {
-     "mode": "raw",
-     "raw": "{\"first_name\": \"Tara\", \"last_name\": \"Sen\", \"email\": \"tara@lab.test\", \"department\": \"QA\", \"salary\": 50000}"
-    }
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "pm.test('status is 201', () => pm.response.to.have.status(201));",
-       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
-       "pm.collectionVariables.set('id', pm.response.json().id);",
-       "pm.test('email saved', () => pm.expect(pm.response.json().email).to.eql('tara@lab.test'));"
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "05 Duplicate email",
-   "request": {
-    "method": "POST",
-    "url": "{{baseUrl}}/api/lab/employees",
-    "header": [
-     {
-      "key": "Authorization",
-      "value": "Bearer {{token}}"
-     },
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "body": {
-     "mode": "raw",
-     "raw": "{\"first_name\": \"Tara\", \"last_name\": \"Sen\", \"email\": \"tara@lab.test\", \"department\": \"QA\", \"salary\": 50000}"
-    }
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "pm.test('status is 409', () => pm.response.to.have.status(409));",
-       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
-       ""
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "06 Get by path param",
-   "request": {
-    "method": "GET",
-    "url": "{{baseUrl}}/api/lab/employees/{{id}}",
-    "header": [
-     {
-      "key": "Authorization",
-      "value": "Bearer {{token}}"
-     }
-    ]
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "pm.test('status is 200', () => pm.response.to.have.status(200));",
-       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
-       "pm.test('schema', () => pm.response.to.have.jsonSchema({type:'object', required:['id','email','salary']}));"
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "07 Replace with PUT",
-   "request": {
-    "method": "PUT",
-    "url": "{{baseUrl}}/api/lab/employees/{{id}}",
-    "header": [
-     {
-      "key": "Authorization",
-      "value": "Bearer {{token}}"
-     },
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "body": {
-     "mode": "raw",
-     "raw": "{\"first_name\": \"Tara\", \"last_name\": \"Sen\", \"email\": \"tara@lab.test\", \"department\": \"IT\", \"salary\": 50000}"
-    }
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "pm.test('status is 200', () => pm.response.to.have.status(200));",
-       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
-       ""
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "08 Update with PATCH",
-   "request": {
-    "method": "PATCH",
-    "url": "{{baseUrl}}/api/lab/employees/{{id}}",
-    "header": [
-     {
-      "key": "Authorization",
-      "value": "Bearer {{token}}"
-     },
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "body": {
-     "mode": "raw",
-     "raw": "{\"salary\": 65000}"
-    }
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "pm.test('status is 200', () => pm.response.to.have.status(200));",
-       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
-       "pm.test('salary changed', () => pm.expect(pm.response.json().salary).to.eql(65000));"
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "09 Invalid body",
-   "request": {
-    "method": "POST",
-    "url": "{{baseUrl}}/api/lab/employees",
-    "header": [
-     {
-      "key": "Authorization",
-      "value": "Bearer {{token}}"
-     },
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "body": {
-     "mode": "raw",
-     "raw": "{\"first_name\": \"\"}"
-    }
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "pm.test('status is 422', () => pm.response.to.have.status(422));",
-       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
-       ""
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "10 No auth",
-   "request": {
-    "method": "POST",
-    "url": "{{baseUrl}}/api/lab/employees",
-    "header": [
-     {
-      "key": "Content-Type",
-      "value": "application/json"
-     }
-    ],
-    "body": {
-     "mode": "raw",
-     "raw": "{\"first_name\": \"Tara\", \"last_name\": \"Sen\", \"email\": \"tara@lab.test\", \"department\": \"QA\", \"salary\": 50000}"
-    }
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "pm.test('status is 401', () => pm.response.to.have.status(401));",
-       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
-       ""
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "11 Delete",
-   "request": {
-    "method": "DELETE",
-    "url": "{{baseUrl}}/api/lab/employees/{{id}}",
-    "header": [
-     {
-      "key": "Authorization",
-      "value": "Bearer {{token}}"
-     }
-    ]
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "pm.test('status is 204', () => pm.response.to.have.status(204));",
-       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
-       ""
-      ]
-     }
-    }
-   ]
-  },
-  {
-   "name": "12 Get deleted",
-   "request": {
-    "method": "GET",
-    "url": "{{baseUrl}}/api/lab/employees/{{id}}",
-    "header": [
-     {
-      "key": "Authorization",
-      "value": "Bearer {{token}}"
-     }
-    ]
-   },
-   "event": [
-    {
-     "listen": "test",
-     "script": {
-      "exec": [
-       "pm.test('status is 404', () => pm.response.to.have.status(404));",
-       "pm.test('responds under 2s', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
-       ""
-      ]
-     }
-    }
-   ]
-  }
- ]
-}
+{% extends "base.html" %}{% block content %}
+<div class="login"><div>
+<h1>Log in</h1>
+{% if error %}<p class="error" role="alert" data-testid="login-error">{{ error }}</p>{% endif %}
+<form method="post" action="/login">
+  <label>Username <input name="username" required data-testid="login-username"></label>
+  <label>Password <input name="password" type="password" required data-testid="login-password"></label>
+  <button data-testid="login-submit">Log in</button>
+</form>
+</div><div class="scene" aria-hidden="true"><div class="screen"><div class="dots"><i></i><i></i><i></i></div><div class="line">Demo account</div><div class="line">admin / admin123</div><div class="line">Sample data only</div></div></div></div>
+{% endblock %}
+~~~~
+
+### FILE: app/templates/quality.html
+
+~~~~
+{% extends "base.html" %}{% block content %}
+<link rel="stylesheet" href="/static/css/quality.css?v=2">
+<div id="dash">
+<header class="hero"><h1 data-testid="quality-title">Quality dashboard</h1><p>What was tested, what failed and how fast the app answers.</p><span class="pill" id="source">Loading…</span></header>
+<div class="actions noexport"><button id="dl-html" data-testid="download-html">HTML report</button><a class="button" href="/quality/report.csv" data-testid="download-csv">CSV</a><a class="button" href="/quality/report.json" data-testid="download-json">JSON</a><button onclick="print()" data-testid="print">PDF / Print</button></div>
+<div class="kpis" id="kpis"></div>
+{% macro panel(id, title, what, x, y) %}
+<div class="panel"><h2>{{ title }}</h2><p>{{ what }}</p>
+<div class="axes"><span><b>X axis:</b> {{ x }}</span><span><b>Y axis:</b> {{ y }}</span></div>
+<div id="{{ id }}" data-testid="chart-{{ id }}"></div><p class="insight" id="{{ id }}-note"></p></div>
+{% endmacro %}
+{{ panel('ui', '1. UI tests by area', 'Compares screens of the app. Red in “planted bugs” is expected. Red elsewhere needs investigation.', 'test area', 'number of tests') }}
+{{ panel('api', '2. Latest API results by section', 'The most recent run of each API section.', 'API section', 'number of tests') }}
+{{ panel('history', '3. API runs over time', 'Compares one run with the next, to see whether results changed.', 'run, oldest on the left', 'number of tests') }}
+<div class="panel noexport"><h2>Run a load test</h2><p>Several virtual users call <code>GET /api/lab/employees</code> at the same time.</p>
+{% if request.session.user %}<div class="row"><label>Users at once <input id="users" type="number" value="5" min="1" max="20" data-testid="load-users"></label><label>Total requests <input id="total" type="number" value="50" min="10" max="200" data-testid="load-requests"></label><button id="start" data-testid="load-start">Start load test</button></div>{% else %}<p><a href="/login">Log in</a> to run one.</p>{% endif %}<p id="load-note"></p></div>
+<div class="kpis" id="load-kpis"></div>
+{{ panel('line', '4. Response time of each request', 'The latest load test. The dashed lines show the median and the 95th percentile.', 'request number, in order of completion', 'response time in milliseconds') }}
+{{ panel('spread', '5. How response times are spread', 'Tall bars on the left mean most requests were fast.', 'response time range in milliseconds', 'number of requests') }}
+{{ panel('runs', '6. Load tests compared', 'The 95th percentile of each load test. Lower is better.', 'load test run, with its number of users', '95th percentile in milliseconds') }}
+<div class="scroll" id="runs-table"></div>
+{{ panel('slow', '7. Slowest UI tests', 'Where to look first if the suite takes too long.', 'rank, 1 is slowest (names below)', 'seconds') }}
+<ol id="slow-names"></ol>
+</div>
+
+<h2 id="framework" data-testid="framework-title">How the data is produced</h2>
+{% from "_story.html" import story %}
+<div class="stories">
+{{ story('UI', 'Playwright drives the browser', 'Python and pytest with the Page Object Model. The run writes a JUnit XML file that feeds charts 1 and 7.', ['conftest.py starts the app and logs in once', 'Page objects click and type', 'Failures save a screenshot and trace'], ['run.ps1', 'pytest → browser', 'reports/junit.xml']) }}
+{{ story('API', 'pytest calls the REST API', 'Press Run tests on the API page. Each run adds one entry to the history behind charts 2 and 3.', ['Uses a Bearer token', 'Creates and deletes its own data', 'Writes an HTML report per section'], ['API page: ▶ Run', 'pytest + requests', 'history.json']) }}
+{{ story('Load', 'Threads act as users', 'The server times every request and keeps the last 20 runs for chart 6.', ['Fixed, read only address', 'At most 20 users and 200 requests', 'Local computer only'], ['5 users', '50 requests', 'median and p95']) }}
+</div>
+<h2>Words used here</h2>
+<div class="cards">{% for t, d in [('Median','Half of the requests were faster than this.'),('95th percentile','95 of every 100 requests were faster than this. It shows the slow ones.'),('Requests per second','How many requests finished each second.'),('Planted bug','A deliberate defect, so a test has something to catch.')] %}<div class="card"><h2>{{ t }}</h2><p>{{ d }}</p></div>{% endfor %}</div>
+<h2>Run the UI framework</h2>
+<div class="code"><pre>powershell -ExecutionPolicy Bypass -File .\automation\run.ps1
+powershell -ExecutionPolicy Bypass -File .\automation\run.ps1 bug</pre></div>
+{% if has_report %}<p><a href="/framework/report" data-testid="full-report">Open the full UI HTML report</a></p>{% endif %}
+<h2>Every UI test</h2>
+<div class="scroll" style="max-height:24rem;overflow:auto"><table data-testid="results"><tr><th>Test</th><th>Area</th><th>Seconds</th><th>Result</th></tr>{% for r in results %}<tr><td>{{ r.name }}</td><td>{{ r.file }}</td><td>{{ r.time }}</td><td class="{{ r.status }}">{{ r.status }}</td></tr>{% endfor %}</table></div>
+<h2>Framework code</h2>
+{% for f in files %}<details class="panel"><summary><code>{{ f.path }}</code></summary><div class="code"><pre style="max-height:22rem;overflow:auto">{{ f.text }}</pre></div></details>{% endfor %}
+<script src="/static/js/quality.js?v=2"></script>
+{% endblock %}
+~~~~
+
+### FILE: app/templates/soon.html
+
+~~~~
+{% extends "base.html" %}{% block content %}
+<h1>Not built yet</h1><p>This page is coming in a later step.</p>
+{% endblock %}
 ~~~~
 
 ### FILE: automation/config.py
@@ -2240,12 +2921,6 @@ def pytest_sessionfinish(session):
          "|---|---|---|---|---|", *rows]) + "\n", encoding="utf-8")
 ~~~~
 
-### FILE: automation/pages/__init__.py
-
-~~~~
-
-~~~~
-
 ### FILE: automation/pages/base_page.py
 
 ~~~~
@@ -2335,43 +3010,6 @@ class LoginPage(BasePage):
         self.by("login-username").fill(username)
         self.by("login-password").fill(password)
         self.by("login-submit").click()
-~~~~
-
-### FILE: automation/pytest.ini
-
-~~~~
-[pytest]
-pythonpath = .
-testpaths = tests
-addopts = --html=reports/report.html --self-contained-html --junitxml=reports/junit.xml --screenshot=only-on-failure --tracing=retain-on-failure --output=reports/artifacts
-markers =
-    smoke: critical paths
-    regression: full functional checks
-    bug: planted defects that are expected to fail
-~~~~
-
-### FILE: automation/requirements.txt
-
-~~~~
-pytest
-pytest-playwright
-pytest-html
-~~~~
-
-### FILE: automation/run.ps1
-
-~~~~
-# Usage: .\run.ps1            functional tests (should pass)
-#        .\run.ps1 bug        planted defects (should fail)
-#        .\run.ps1 smoke      quick check
-param([string]$suite = "not bug")
-Set-Location $PSScriptRoot
-if (-not (Test-Path .venv)) { python -m venv .venv }
-$py = ".\.venv\Scripts\python.exe"
-& $py -m pip install -q -r requirements.txt -r ..\requirements.txt
-& $py -m playwright install chromium
-& $py -m pytest -m $suite --headed
-Invoke-Item reports\report.html
 ~~~~
 
 ### FILE: automation/tests/test_controls.py
@@ -2636,12 +3274,6 @@ def test_bug08_save(bugs):
     expect(bugs.get_by_test_id("bug-save-msg")).to_have_text("Saved", timeout=2000)
 ~~~~
 
-### FILE: automation/utils/__init__.py
-
-~~~~
-
-~~~~
-
 ### FILE: automation/utils/data.py
 
 ~~~~
@@ -2674,3 +3306,49 @@ jobs:
         with: {name: reports, path: "**/reports"}
 ~~~~
 
+### FILE: api_automation/pytest.ini
+
+~~~~
+[pytest]
+pythonpath = .
+testpaths = tests
+~~~~
+
+### FILE: api_automation/run.ps1
+
+~~~~
+# Runs all API tests. Start the app first.
+Set-Location (Split-Path $PSScriptRoot)
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pytest -c api_automation\pytest.ini --rootdir api_automation api_automation\tests --html=api_automation\reports\all.html --self-contained-html
+Invoke-Item api_automation\reports\all.html
+~~~~
+
+### FILE: automation/pytest.ini
+
+~~~~
+[pytest]
+pythonpath = .
+testpaths = tests
+addopts = --html=reports/report.html --self-contained-html --junitxml=reports/junit.xml --screenshot=only-on-failure --tracing=retain-on-failure --output=reports/artifacts
+markers =
+    smoke: critical paths
+    regression: full functional checks
+    bug: planted defects that are expected to fail
+~~~~
+
+### FILE: automation/run.ps1
+
+~~~~
+# Usage: .\run.ps1            functional tests (should pass)
+#        .\run.ps1 bug        planted defects (should fail)
+#        .\run.ps1 smoke      quick check
+param([string]$suite = "not bug")
+Set-Location $PSScriptRoot
+if (-not (Test-Path .venv)) { python -m venv .venv }
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pip install -q -r requirements.txt -r ..\requirements.txt
+& $py -m playwright install chromium
+& $py -m pytest -m $suite --headed
+Invoke-Item reports\report.html
+~~~~

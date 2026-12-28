@@ -109,4 +109,9 @@ def create(body: EmployeeIn, ...):</pre></div>
 <h2>If something fails</h2>
 <div class="scroll"><table><tr><th>You see</th><th>Cause and fix</th></tr>
 {% for a, b in [('Could not send request','The server is not running. Start it first.'),('401','The key or token is missing or wrong.'),('404','No employee has that id, or the URL is wrong.'),('409','That email is already used. Change it.'),('422','A field is missing or breaks a rule. Read the response body.'),('400','PATCH was sent with an empty object.')] %}<tr><td>{{ a }}</td><td>{{ b }}</td></tr>{% endfor %}</table></div>
+{% from "_story.html" import story %}
+<div class="stories">
+{{ story('Understand', 'One request, one answer', 'A client sends a method, a path and sometimes a body. The server replies with a status code and JSON.', ['GET reads, POST creates', 'PUT and PATCH change, DELETE removes', 'The status code tells you what happened'], ['POST /api/employees', 'Authorization: Bearer …', '201 Created']) }}
+{{ story('Verify', 'Check more than the status', 'A good API test also checks the body and the side effect.', ['Read the record back', 'Try invalid input', 'Try without a token'], ['status == 201', 'GET by id matches', 'no token → 401']) }}
+</div>
 {% endblock %}
