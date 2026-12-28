@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block content %}
+<link rel="stylesheet" href="/static/css/quality.css?v=1">
+<div id="dash">
+<header class="dh"><div><h1 data-testid="quality-title">Quality dashboard</h1><span class="pill" id="source">Loading…</span></div>
+<div class="row noexport"><button id="dl-html" data-testid="download-html">⬇ HTML report</button><a class="button" href="/quality/report.csv" data-testid="download-csv">CSV</a><a class="button" href="/quality/report.json" data-testid="download-json">JSON</a><button onclick="print()" data-testid="print">PDF / Print</button></div></header>
+<div class="kpis" id="kpis"></div>
+<div class="grid2">
+  <div class="panel"><h2>UI tests</h2><div id="ui-donut"></div></div>
+  <div class="panel"><h2>Latest API results</h2><div id="api-donut"></div></div>
+  <div class="panel wide"><h2>API run history</h2><div id="history"></div><p>Green passed, red failed. Planted bug tests are meant to fail.</p></div>
+  <div class="panel wide"><h2>Load test</h2>
+    {% if request.session.user %}<div class="row noexport"><label>Users <input id="users" type="number" value="5" min="1" max="20" data-testid="load-users"></label><label>Requests <input id="total" type="number" value="50" min="10" max="200" data-testid="load-requests"></label><button id="start" data-testid="load-start">▶ Start load test</button></div>{% else %}<p class="noexport"><a href="/login">Log in</a> to run a load test.</p>{% endif %}
+    <p id="load-note">GET /api/lab/employees on this app</p><div class="kpis" id="load-kpis"></div><div id="line"></div><h2>Response time spread</h2><div id="spread"></div></div>
+  <div class="panel wide"><h2>Slowest UI tests (seconds)</h2><div id="slow"></div></div>
+</div></div>
+<script src="/static/js/quality.js?v=1"></script>
+{% endblock %}

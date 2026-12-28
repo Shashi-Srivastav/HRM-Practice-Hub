@@ -1,5 +1,5 @@
 """Runs the API framework from the web page. Only known test files can be run."""
-import ast, os, secrets, subprocess, sys, threading, time
+import ast, json, os, secrets, subprocess, sys, threading, time
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -13,6 +13,7 @@ from ..models import Employee, LeaveRequest
 router = APIRouter(prefix="/api-testing", include_in_schema=False)
 ROOT = Path("api_automation")
 REPORTS = ROOT / "reports"
+HISTORY = REPORTS / "history.json"
 lock = threading.Lock()
 state = {"running": None, "results": {}, "error": ""}
 
@@ -50,6 +51,10 @@ def execute(sections, base_url):
                              "message": "" if bad is None else (bad.get("message") or "")[:300],
                              "status": "passed" if bad is None else "failed"})
             state["results"][name] = {"rows": rows, "at": time.strftime("%H:%M:%S")}
+            past = json.loads(HISTORY.read_text()) if HISTORY.exists() else []
+            passed = sum(r["status"] == "passed" for r in rows)
+            past.append({"at": time.strftime("%d %b %H:%M"), "section": name, "passed": passed, "failed": len(rows) - passed})
+            HISTORY.write_text(json.dumps(past[-200:]))
     except Exception as error:
         state["error"] = str(error)[:600]
     finally:
