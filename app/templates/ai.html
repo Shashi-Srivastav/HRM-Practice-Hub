@@ -1,34 +1,50 @@
 {% extends "base.html" %}{% block content %}
-<h1 data-testid="ai-title">AI Automation</h1>
-<p>AI writes the first draft. You check it. <span class="pill" data-testid="ai-left">{{ left }} of {{ limit }} calls left today</span></p>
+<div class="hero"><h1 data-testid="ai-title">AI Automation</h1><p>AI writes the first draft. A tester checks it.</p></div>
+{% if online %}<p class="msg">AI calls are switched off on the public site. Run the project on your computer to use them.</p>{% endif %}
 <div class="cards">
+  <div class="card stat"><div class="ring" style="--p:{{ (left / limit * 100)|round }}"><b>{{ left }}</b></div><p data-testid="ai-left">{{ left }} of {{ limit }} calls left today</p></div>
+  <div class="card"><h2>Calls in the last 24 hours</h2><div class="bars" data-testid="ai-chart">{% for n in hours %}<i style="height:{{ (n / peak * 100)|round }}%" title="{{ n }} calls, {{ 23 - loop.index0 }} h ago"></i>{% endfor %}</div><p>{{ hours|sum }} calls. Oldest on the left, latest on the right.</p></div>
+</div>
+
+<h2>Workspace</h2>
+<div class="row">{% for id, label in [('tests','Test case generator'),('failure','Failure analyzer')] %}<button type="button" class="tab" data-tab="{{ id }}" data-testid="ai-tab-{{ id }}">{{ label }}</button>{% endfor %}</div>
 {% for id, title, label, hint in [
  ('tests', 'Generate test cases', 'Requirement', 'A user logs in with a username and password…'),
  ('failure', 'Analyze a failed test', 'Error log', 'TimeoutError: locator not found…')] %}
-<form method="post" action="/ai" class="card ai">
-  <h2>{{ title }}</h2>
+<form method="post" action="/ai" class="card ai" data-panel="{{ id }}" style="margin:.75rem 0" {{ 'hidden' if id != (tool or 'tests') }}>
   <input type="hidden" name="tool" value="{{ id }}"><input type="hidden" name="csrf" value="{{ csrf }}">
-  <label>{{ label }}<textarea name="text" rows="5" required maxlength="{{ max_input }}" placeholder="{{ hint }}" data-testid="ai-{{ id }}-input">{{ text if tool == id }}</textarea></label>
+  <label>{{ label }}<textarea name="text" rows="7" required maxlength="{{ max_input }}" placeholder="{{ hint }}" data-testid="ai-{{ id }}-input">{{ text if tool == id }}</textarea></label>
   <button data-testid="ai-{{ id }}-run">{{ title }}</button>
 </form>
 {% endfor %}
-</div>
 {% if result %}<article class="card answer"><span class="pill" data-testid="ai-source">{{ source }}</span><div data-testid="ai-result">{{ result|safe }}</div></article>{% endif %}
-<h2>About this section</h2>
-{% for title, items in [
- ('What it is', ['Two assistants for a tester: a test case generator and a failure analyzer.']),
- ('Problem it solves', ['Writing first-draft test cases is slow.', 'Error logs take time to read, especially when you are new.']),
- ('How it works', ['Your browser sends the text to the Python server.', 'The server checks login, page token and limits, adds instructions and calls Google Gemini.', 'The reply is escaped, formatted and shown. The key stays on the server.', 'Code: app/routers/ai.py and app/templates/ai.html.']),
- ('How to use it', ['Write one requirement with its expected result, then Generate.', 'Or paste the error message with the failing line, then Analyze.', 'Check every case, replace TODO selectors and run the script yourself.']),
- ('Limits', ['20 calls in 24 hours, 15 seconds apart, one at a time.', 'Up to 2,000 characters. Repeating an input reuses the saved answer until restart.', 'AI is switched off on the public Vercel site.']),
- ('Warnings', ['AI can be wrong or invent selectors.', 'Never paste passwords, keys, personal or company data.', 'Never commit .env. Change the key if it is ever exposed.', 'App limits cannot protect a leaked key. Keep billing off for practice.']),
- ('Do not', ['Do not script repeated requests or share your login.', 'Do not present AI output as your own checked work before checking it.'])] %}
-<div class="card" style="margin:1rem 0"><h2>{{ title }}</h2><ul>{% for i in items %}<li>{{ i }}</li>{% endfor %}</ul></div>
-{% endfor %}
+
+<h2>How a request travels</h2>
+<div class="flow">{% for t, d in [('You','Write a requirement or paste an error'),('Server','Checks login, token and limits'),('Gemini','Writes a draft'),('Safety','Reply is escaped and formatted'),('You again','Verify, edit, run')] %}<div class="card"><span class="pill">{{ loop.index }}</span><h2>{{ t }}</h2><p>{{ d }}</p></div>{% endfor %}</div>
+
+<h2>Who does what</h2>
+<div class="scroll"><table><tr><th>Task</th><th>AI</th><th>Tester</th></tr>
+{% for t, a, h in [('List test ideas','Drafts','Removes wrong ones, adds missing ones'),('Write a script','Drafts with TODO selectors','Fixes selectors and runs it'),('Read a failure','Suggests a cause','Reproduces and confirms'),('Decide pass or fail','No','Yes')] %}<tr><td>{{ t }}</td><td>{{ a }}</td><td>{{ h }}</td></tr>{% endfor %}</table></div>
+
+<h2>Guide</h2>
+{% for title, text in [
+ ('What problem it solves','First drafts of test cases take time, and error logs are hard to read when you are new. This gives you a starting point for both.'),
+ ('Write a good requirement','Say who does what, and the expected result. Example: a user with a wrong password sees an error and stays on the login page.'),
+ ('Analyze a failure well','Paste the error message together with the line of test code that failed.'),
+ ('Limits','20 calls in 24 hours, at least 15 seconds apart, one at a time, up to 2,000 characters. The same input reuses the saved answer until the server restarts.'),
+ ('Safety','Never paste passwords, keys or personal or company data. Keep .env out of Git. AI can be wrong or invent selectors, so check everything.')] %}
+<div class="card" style="margin:.75rem 0"><h2>{{ title }}</h2><p>{{ text }}</p></div>{% endfor %}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script>
 window.hljs?.highlightAll();
+const tabs = document.querySelectorAll('.tab');
+function show(id) {
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== id);
+  tabs.forEach(t => t.setAttribute('aria-pressed', t.dataset.tab === id));
+}
+tabs.forEach(t => t.onclick = () => show(t.dataset.tab));
+show({{ (tool or 'tests')|tojson }});
 let busy = false;
 document.querySelectorAll('form.ai').forEach(f => f.addEventListener('submit', e => {
   if (busy) return e.preventDefault();

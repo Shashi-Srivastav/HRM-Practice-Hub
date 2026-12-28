@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
-from .routers import ai, auth, lab, pages
+from .routers import ai, api_runner, auth, hrm_api, lab, pages
 from .seed import seed
 
 seed()
@@ -40,6 +40,8 @@ async def security_headers(request, call_next):
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 app.include_router(lab.router)
+app.include_router(hrm_api.router)
+app.include_router(api_runner.router)
 app.include_router(auth.router)
 app.include_router(pages.router)
 app.include_router(ai.router)

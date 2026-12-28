@@ -116,9 +116,13 @@ def generate(prompt: str) -> tuple[str, str]:
 
 
 def view(request: Request, **data):
+    hours = [0] * 24  # real calls per hour, oldest first
+    for at in usage():
+        hours[23 - min(23, int((time.time() - at) // 3600))] += 1
     token = request.session.setdefault("csrf", secrets.token_hex(16))
     return page(request, "ai.html", csrf=token, left=max(DAILY_LIMIT - len(usage()), 0),
-                limit=DAILY_LIMIT, max_input=MAX_INPUT, **data)
+                limit=DAILY_LIMIT, max_input=MAX_INPUT, hours=hours, peak=max(hours + [1]),
+                online=bool(os.getenv("VERCEL")), **data)
 
 
 @router.get("/ai")

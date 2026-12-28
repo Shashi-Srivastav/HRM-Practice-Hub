@@ -2,6 +2,8 @@
 <div class="hero"><h1 data-testid="api-title">API testing lab</h1>
 <p>Full CRUD on a separate database, ready for Postman.</p>
 <a class="button" href="/static/postman/hrm-api-lab.json" download data-testid="download-collection">Download Postman collection</a></div>
+{% include "api_studio.html" %}
+<h2>Practice lab guide</h2>
 <div class="cards">
 <div class="card"><h2>Credentials</h2><p><code>POST /api/lab/token</code><br><code>{"username":"lab","password":"lab123"}</code></p><p>Then send <code>Authorization: Bearer &lt;token&gt;</code>, or <code>X-API-Key: {{ key }}</code>.</p></div>
 <div class="card"><h2>Run it in Postman</h2><p>Import the file, open the collection and click Run. Each request has assertions in its post-response script.</p><p><a href="/docs">Open Swagger docs</a></p></div>

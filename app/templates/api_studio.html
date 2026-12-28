@@ -1,0 +1,54 @@
+<h2>API automation framework</h2>
+{% if not request.session.user %}<div class="card"><p><a href="/login">Log in</a> to see live data and run the tests.</p></div>{% else %}
+<div class="row"><button id="run-all" data-run="all" data-testid="run-all">▶ Run all sections</button><span class="pill" id="run-state" data-testid="run-state">Ready</span></div>
+<div class="cards" id="studio" data-testid="studio"></div>
+<script>
+(() => {
+  const box = document.getElementById('studio'), note = document.getElementById('run-state');
+  let csrf = '', last = '';
+  const el = (tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n; };
+  async function refresh() {
+    const res = await fetch('/api-testing/status');
+    if (!res.ok) return note.textContent = 'Log in again';
+    const s = await res.json(); csrf = s.csrf;
+    note.textContent = s.running ? `Running ${s.running}…` : s.error || 'Ready';
+    document.querySelectorAll('[data-run]').forEach(b => b.disabled = !!s.running);
+    const now = JSON.stringify([s.running, s.results, s.data, s.catalog]);
+    if (now !== last) {
+      last = now; box.replaceChildren();
+      for (const [name, tests] of Object.entries(s.catalog)) {
+        const card = el('div', '', 'card'), done = s.results[name], rows = s.data[name];
+        card.dataset.testid = `section-${name}`;
+        card.append(el('h2', name.replace('_', ' ').toUpperCase()));
+        if (rows) {
+          card.append(el('span', `${rows.length} live records from the UI`, 'pill'));
+          const list = el('div', '', 'long'); rows.forEach(r => list.append(el('div', r))); card.append(list);
+        }
+        const play = el('button', '▶ Run tests'); play.dataset.testid = `run-${name}`; play.dataset.run = name; play.disabled = !!s.running;
+        card.append(play);
+        if (done) {
+          const ok = done.rows.filter(r => r.status === 'passed').length;
+          card.append(el('p', `${ok} passed, ${done.rows.length - ok} failed at ${done.at}`));
+          const link = el('a', 'Open HTML report'); link.href = `/api-testing/report/${name}`; link.target = '_blank'; card.append(link);
+        }
+        for (const t of tests) {
+          const r = done?.rows.find(x => x.name === t.name);
+          const line = el('p', `${r ? (r.status === 'passed' ? '✅' : '❌') : '○'} ${t.title}${r ? ` (${r.time}s)` : ''}`);
+          if (r?.message) { const d = el('code', r.message); d.style.display = 'block'; line.append(d); }
+          card.append(line);
+        }
+        box.append(card);
+      }
+    }
+  }
+  addEventListener('click', async e => {
+    const name = e.target.dataset?.run; if (!name) return;
+    e.target.disabled = true;
+    const res = await fetch(`/api-testing/run/${name}`, { method: 'POST', headers: { 'X-CSRF': csrf } });
+    if (!res.ok) note.textContent = (await res.json()).detail;
+    else refresh();
+  });
+  refresh(); setInterval(refresh, 2500);
+})();
+</script>
+{% endif %}

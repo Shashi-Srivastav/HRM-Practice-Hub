@@ -16,6 +16,21 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const make = anywhere => ({ x: rand(0, W), y: anywhere ? rand(0, H) : -20, r: rand(1.5, 3), s: rand(.4, 1), a: rand(0, 6) });
 
+  // Home page only: hides after 6 seconds; closing it silences it until the tab is closed.
+  let timer;
+  function showHint() {
+    if (!hint) return;
+    let closed;
+    try { closed = sessionStorage.getItem('snowHint'); } catch {}
+    hint.hidden = theme !== 'christmas' || !!closed;
+    clearTimeout(timer);
+    if (!hint.hidden) timer = setTimeout(() => hint.hidden = true, 6000);
+  }
+  document.getElementById('hint-close')?.addEventListener('click', () => {
+    try { sessionStorage.setItem('snowHint', '1'); } catch {}
+    hint.hidden = true;
+  });
+
   function start() {
     theme = choice === 'auto' ? auto() : choice;
     W = canvas.width = innerWidth; H = canvas.height = innerHeight;
@@ -23,7 +38,7 @@
     bits = Array.from({ length: Math.round(Math.min(count, W / 14)) }, () => make(true));
     pile = new Array(Math.ceil(W / 8) + 1).fill(0);
     balls = [];
-    hint.hidden = theme !== 'christmas';
+    showHint();
   }
 
   function circle(x, y, r, fill, line) {
