@@ -7,10 +7,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
   <link rel="stylesheet" href="/static/css/app.css?v=15">
+  <link rel="stylesheet" href="/static/css/mobile.css?v=1">
 </head>
 <body>
   <nav>
     <b class="brand">HRM Hub</b>
+    <button type="button" id="nav-toggle" aria-label="Menu" aria-expanded="false" data-testid="nav-toggle">☰</button>
     {% set path = request.url.path %}
     {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Automation','/api-testing'), ('/quality','quality','Dashboard','/quality'), ('/documentation','docs','Docs','/documentation')] %}
     <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
@@ -49,5 +51,6 @@
   <script src="/static/js/themes.js?v=5"></script>
   <script src="/static/js/motion.js?v=3"></script>
   <script src="/static/js/router.js?v=1"></script>
+  <script src="/static/js/responsive.js?v=1"></script>
 </body>
 </html>
