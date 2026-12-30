@@ -34,6 +34,11 @@
  ('Limits','20 calls in 24 hours, at least 15 seconds apart, one at a time, up to 2,000 characters. The same input reuses the saved answer until the server restarts.'),
  ('Safety','Never paste passwords, keys or personal or company data. Keep .env out of Git. AI can be wrong or invent selectors, so check everything.')] %}
 <div class="card" style="margin:.75rem 0"><h2>{{ title }}</h2><p>{{ text }}</p></div>{% endfor %}
+{% from "_story.html" import story %}
+<div class="stories">
+{{ story('Prompt', 'Better input, better draft', 'Say who does what and what should happen.', ['One requirement at a time', 'Include the expected result', 'Remove any private data'], ['User enters a wrong password', 'Expected: error shown', 'Stays on the login page']) }}
+{{ story('Review', 'You own the result', 'Treat the reply as a junior colleague’s draft.', ['Delete cases that do not apply', 'Replace TODO selectors', 'Run it before trusting it'], ['AI draft', 'Your review', 'Passing test']) }}
+</div>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script>

@@ -14,7 +14,7 @@ Learning test automation needs an application you are free to click, break and t
 | Bug hunting | Find defects that were planted on purpose, in the screens and the API |
 | API testing | Call a REST API from Postman, or run the included API tests |
 | AI assistant | Draft test cases and get help reading a failed test |
-| Automation framework | Browse UI test code and results |
+| Dashboard | Charts of test and load results, with the framework explained |
 
 ## Run it on your computer
 
@@ -55,4 +55,4 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), [C
 
 ## Quality dashboard
 
-Open **Dashboard** for charts of UI and API results, a small load test (up to 20 users and 200 requests, local only) and HTML, CSV, JSON or PDF downloads.
+Open **Dashboard** for labelled charts of UI, API and load results, with the framework documentation below them.

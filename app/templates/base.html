@@ -6,13 +6,13 @@
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
-  <link rel="stylesheet" href="/static/css/app.css?v=10">
+  <link rel="stylesheet" href="/static/css/app.css?v=11">
 </head>
 <body>
   <nav>
     <b class="brand">HRM Hub</b>
     {% set path = request.url.path %}
-    {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Testing','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/framework','framework','Automation Framework','/framework'), ('/quality','quality','Dashboard','/quality'), ('/documentation','docs','Documentation','/documentation'), ('/future','future','Coming Soon','/future')] %}
+    {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI','/automation'), ('/api-testing','api','API','/api-testing'), ('/ai','ai','AI','/ai'), ('/quality','quality','Dashboard','/quality'), ('/documentation','docs','Docs','/documentation')] %}
     <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
     {% if request.session.user %}<a href="/logout" data-testid="nav-logout">Log out</a>{% else %}<a href="/login" data-testid="nav-login">Log in</a>{% endif %}
     <details class="theme">
@@ -47,5 +47,6 @@
   {% if request.url.path == '/' %}<div id="season-hint" data-testid="snow-hint" hidden>Sweep along the bottom to roll a snowball. Double-click it to remove.
     <button type="button" id="hint-close" aria-label="Close tip" data-testid="snow-hint-close">✕</button></div>{% endif %}
   <script src="/static/js/themes.js?v=3"></script>
+  <script src="/static/js/motion.js?v=1"></script>
 </body>
 </html>

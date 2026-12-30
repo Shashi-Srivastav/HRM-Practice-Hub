@@ -8,10 +8,11 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from . import api_runner
-from .pages import page, read_results
+from .pages import framework_data, page, read_results
 
 router = APIRouter(prefix="/quality", include_in_schema=False)
 LOAD_FILE = api_runner.REPORTS / "load.json"
+RUNS_FILE = api_runner.REPORTS / "load_runs.json"
 TARGET = "/api/lab/employees"  # fixed, read only, this app only
 busy = threading.Lock()
 load = {"running": False, "points": [], "total": 0, "seconds": 0}
@@ -32,14 +33,16 @@ def read_json(path, default):
 def collect():
     history = read_json(api_runner.HISTORY, [])
     result = load if load["points"] else read_json(LOAD_FILE, load)
+    runs = read_json(RUNS_FILE, [])
     source = "Live data from this computer"
     if not history and not result["points"]:
         saved = read_json("app/quality_snapshot.json", {})
         history, result = saved.get("history", []), saved.get("load", load)
+        runs = saved.get("load_runs", [])
         source = f"Recorded sample run, {saved.get('date', 'no date')}. Run tests locally for live data."
     junit = Path("automation/reports/junit.xml")
     ui = read_results(junit) if junit.exists() else read_json("app/framework.json", {}).get("results", [])
-    return {"history": history[-40:], "load": {**result, "running": load["running"]}, "ui": ui,
+    return {"load_runs": runs[-10:], "history": history[-40:], "load": {**result, "running": load["running"]}, "ui": ui,
             "source": source, "running": api_runner.state["running"]}
 
 
@@ -61,6 +64,13 @@ def run_load(url, users, total):
                 load["seconds"] = round(time.perf_counter() - began, 2)
         api_runner.REPORTS.mkdir(exist_ok=True)
         LOAD_FILE.write_text(json.dumps({**load, "running": False, "users": users}))
+        ms = sorted(p["ms"] for p in load["points"])
+        past = read_json(RUNS_FILE, [])
+        past.append({"at": time.strftime("%d %b %H:%M"), "users": users, "requests": total,
+                     "p50": ms[len(ms) // 2], "p95": ms[min(len(ms) - 1, int(len(ms) * .95))],
+                     "rps": round(total / max(load["seconds"], .01)),
+                     "errors": sum(not p["ok"] for p in load["points"])})
+        RUNS_FILE.write_text(json.dumps(past[-20:]))
     finally:
         load["running"] = False
         busy.release()
@@ -68,7 +78,7 @@ def run_load(url, users, total):
 
 @router.get("")
 def dashboard(request: Request):
-    return page(request, "quality.html")
+    return page(request, "quality.html", **framework_data())
 
 
 @router.get("/data")

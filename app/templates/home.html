@@ -13,16 +13,20 @@
   <div><span class="pill">{{ tag }}</span><h2>{{ title }}</h2><p>{{ text }}</p><ul>{% for p in points %}<li>{{ p }}</li>{% endfor %}</ul><a href="{{ url }}">Explore {{ tag }} →</a></div>
 </div>
 {% endfor %}
-<div class="hero"><h2>How it fits together</h2></div>
-<div class="cards">{% for n, t, d in [('1','Explore','Use the screens by hand and learn the behaviour.'),('2','Automate','Write page objects and assertions.'),('3','Investigate','Read the report and confirm each failure.'),('4','Share','Push to GitHub and let the tests run.')] %}<div class="card"><span class="pill">{{ n }}</span><h2>{{ t }}</h2><p>{{ d }}</p></div>{% endfor %}</div>
+<div class="hero"><h2>How it fits together</h2><p>Six steps from first click to shared report. Pick one.</p></div>
+{% set steps = [('Explore', 'Learn the app like a user', 'Open the UI pages and try every control. Note what should happen.', ['Add an employee', 'Trigger each popup', 'Spot a planted bug']), ('Design', 'Write test cases first', 'Turn behaviour into positive, negative and edge cases.', ['Valid login', 'Wrong password', 'Empty fields']), ('Automate UI', 'Let Playwright click for you', 'Page objects hold the actions and tests hold the checks.', ['pages/login_page.py', 'tests/test_login.py', 'run.ps1']), ('Test the API', 'Check the layer underneath', 'pytest and requests call the same data the screens use.', ['201 on create', '409 on duplicate', '401 without token']), ('Measure', 'Read the dashboard', 'Compare results by area and watch response times under load.', ['Pass and fail counts', '95th percentile', 'Slowest tests']), ('Share', 'Publish your work', 'Push to GitHub so the UI tests run automatically.', ['git commit', 'GitHub Actions', 'Download the report'])] %}
+<div class="steps">{% for n, t, d, items in steps %}<button type="button" data-step="{{ loop.index0 }}" data-testid="step-{{ loop.index }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ loop.index }}. {{ n }}</button>{% endfor %}</div>
+<div class="progress"><i id="bar" style="width:16.6%"></i></div>
+{% for n, t, d, items in steps %}<div class="journey" data-panel="{{ loop.index0 }}" {{ 'hidden' if not loop.first }}>
+  <div><h2>{{ t }}</h2><p>{{ d }}</p></div>
+  <div class="cards">{% for x in items %}<div class="card">✓ {{ x }}</div>{% endfor %}</div></div>{% endfor %}
+<h2 style="text-align:center">Try a challenge</h2>
+<div class="cards">{% for t, d, url in [('Bug hunt','Find all 8 UI defects.','/automation/bugs'),('CRUD race','Add, edit and delete an employee by script.','/automation/employees'),('Status codes','Make the API return 409, then 422.','/api-testing'),('Stress it','Run a load test and explain the p95.','/quality')] %}<a class="card" href="{{ url }}"><h2>{{ t }}</h2><p>{{ d }}</p><span class="pill">Start →</span></a>{% endfor %}</div>
 <script>
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  const seen = new IntersectionObserver(list => list.forEach(e => e.isIntersecting && e.target.classList.add('in')), { threshold: .15 });
-  document.querySelectorAll('.story').forEach(s => { s.classList.add('wait'); seen.observe(s); });
-  document.querySelectorAll('.scene').forEach(s => {
-    s.onpointermove = e => { const r = s.getBoundingClientRect(); s.firstElementChild.style.transform = `rotateY(${(e.clientX - r.left) / r.width * 24 - 12}deg) rotateX(${12 - (e.clientY - r.top) / r.height * 24}deg)`; };
-    s.onpointerleave = () => s.firstElementChild.style.transform = '';
-  });
-}
+document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-step]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== b.dataset.step);
+  document.getElementById('bar').style.width = (+b.dataset.step + 1) / 6 * 100 + '%';
+});
 </script>
 {% endblock %}

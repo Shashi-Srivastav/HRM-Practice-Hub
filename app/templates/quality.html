@@ -1,17 +1,44 @@
 {% extends "base.html" %}{% block content %}
-<link rel="stylesheet" href="/static/css/quality.css?v=1">
+<link rel="stylesheet" href="/static/css/quality.css?v=2">
 <div id="dash">
-<header class="dh"><div><h1 data-testid="quality-title">Quality dashboard</h1><span class="pill" id="source">Loading…</span></div>
-<div class="row noexport"><button id="dl-html" data-testid="download-html">⬇ HTML report</button><a class="button" href="/quality/report.csv" data-testid="download-csv">CSV</a><a class="button" href="/quality/report.json" data-testid="download-json">JSON</a><button onclick="print()" data-testid="print">PDF / Print</button></div></header>
+<header class="hero"><h1 data-testid="quality-title">Quality dashboard</h1><p>What was tested, what failed and how fast the app answers.</p><span class="pill" id="source">Loading…</span></header>
+<div class="actions noexport"><button id="dl-html" data-testid="download-html">HTML report</button><a class="button" href="/quality/report.csv" data-testid="download-csv">CSV</a><a class="button" href="/quality/report.json" data-testid="download-json">JSON</a><button onclick="print()" data-testid="print">PDF / Print</button></div>
 <div class="kpis" id="kpis"></div>
-<div class="grid2">
-  <div class="panel"><h2>UI tests</h2><div id="ui-donut"></div></div>
-  <div class="panel"><h2>Latest API results</h2><div id="api-donut"></div></div>
-  <div class="panel wide"><h2>API run history</h2><div id="history"></div><p>Green passed, red failed. Planted bug tests are meant to fail.</p></div>
-  <div class="panel wide"><h2>Load test</h2>
-    {% if request.session.user %}<div class="row noexport"><label>Users <input id="users" type="number" value="5" min="1" max="20" data-testid="load-users"></label><label>Requests <input id="total" type="number" value="50" min="10" max="200" data-testid="load-requests"></label><button id="start" data-testid="load-start">▶ Start load test</button></div>{% else %}<p class="noexport"><a href="/login">Log in</a> to run a load test.</p>{% endif %}
-    <p id="load-note">GET /api/lab/employees on this app</p><div class="kpis" id="load-kpis"></div><div id="line"></div><h2>Response time spread</h2><div id="spread"></div></div>
-  <div class="panel wide"><h2>Slowest UI tests (seconds)</h2><div id="slow"></div></div>
-</div></div>
-<script src="/static/js/quality.js?v=1"></script>
+{% macro panel(id, title, what, x, y) %}
+<div class="panel"><h2>{{ title }}</h2><p>{{ what }}</p>
+<div class="axes"><span><b>X axis:</b> {{ x }}</span><span><b>Y axis:</b> {{ y }}</span></div>
+<div id="{{ id }}" data-testid="chart-{{ id }}"></div><p class="insight" id="{{ id }}-note"></p></div>
+{% endmacro %}
+{{ panel('ui', '1. UI tests by area', 'Compares screens of the app. Red in “planted bugs” is expected. Red elsewhere needs investigation.', 'test area', 'number of tests') }}
+{{ panel('api', '2. Latest API results by section', 'The most recent run of each API section.', 'API section', 'number of tests') }}
+{{ panel('history', '3. API runs over time', 'Compares one run with the next, to see whether results changed.', 'run, oldest on the left', 'number of tests') }}
+<div class="panel noexport"><h2>Run a load test</h2><p>Several virtual users call <code>GET /api/lab/employees</code> at the same time.</p>
+{% if request.session.user %}<div class="row"><label>Users at once <input id="users" type="number" value="5" min="1" max="20" data-testid="load-users"></label><label>Total requests <input id="total" type="number" value="50" min="10" max="200" data-testid="load-requests"></label><button id="start" data-testid="load-start">Start load test</button></div>{% else %}<p><a href="/login">Log in</a> to run one.</p>{% endif %}<p id="load-note"></p></div>
+<div class="kpis" id="load-kpis"></div>
+{{ panel('line', '4. Response time of each request', 'The latest load test. The dashed lines show the median and the 95th percentile.', 'request number, in order of completion', 'response time in milliseconds') }}
+{{ panel('spread', '5. How response times are spread', 'Tall bars on the left mean most requests were fast.', 'response time range in milliseconds', 'number of requests') }}
+{{ panel('runs', '6. Load tests compared', 'The 95th percentile of each load test. Lower is better.', 'load test run, with its number of users', '95th percentile in milliseconds') }}
+<div class="scroll" id="runs-table"></div>
+{{ panel('slow', '7. Slowest UI tests', 'Where to look first if the suite takes too long.', 'rank, 1 is slowest (names below)', 'seconds') }}
+<ol id="slow-names"></ol>
+</div>
+
+<h2 id="framework" data-testid="framework-title">How the data is produced</h2>
+{% from "_story.html" import story %}
+<div class="stories">
+{{ story('UI', 'Playwright drives the browser', 'Python and pytest with the Page Object Model. The run writes a JUnit XML file that feeds charts 1 and 7.', ['conftest.py starts the app and logs in once', 'Page objects click and type', 'Failures save a screenshot and trace'], ['run.ps1', 'pytest → browser', 'reports/junit.xml']) }}
+{{ story('API', 'pytest calls the REST API', 'Press Run tests on the API page. Each run adds one entry to the history behind charts 2 and 3.', ['Uses a Bearer token', 'Creates and deletes its own data', 'Writes an HTML report per section'], ['API page: ▶ Run', 'pytest + requests', 'history.json']) }}
+{{ story('Load', 'Threads act as users', 'The server times every request and keeps the last 20 runs for chart 6.', ['Fixed, read only address', 'At most 20 users and 200 requests', 'Local computer only'], ['5 users', '50 requests', 'median and p95']) }}
+</div>
+<h2>Words used here</h2>
+<div class="cards">{% for t, d in [('Median','Half of the requests were faster than this.'),('95th percentile','95 of every 100 requests were faster than this. It shows the slow ones.'),('Requests per second','How many requests finished each second.'),('Planted bug','A deliberate defect, so a test has something to catch.')] %}<div class="card"><h2>{{ t }}</h2><p>{{ d }}</p></div>{% endfor %}</div>
+<h2>Run the UI framework</h2>
+<div class="code"><pre>powershell -ExecutionPolicy Bypass -File .\automation\run.ps1
+powershell -ExecutionPolicy Bypass -File .\automation\run.ps1 bug</pre></div>
+{% if has_report %}<p><a href="/framework/report" data-testid="full-report">Open the full UI HTML report</a></p>{% endif %}
+<h2>Every UI test</h2>
+<div class="scroll" style="max-height:24rem;overflow:auto"><table data-testid="results"><tr><th>Test</th><th>Area</th><th>Seconds</th><th>Result</th></tr>{% for r in results %}<tr><td>{{ r.name }}</td><td>{{ r.file }}</td><td>{{ r.time }}</td><td class="{{ r.status }}">{{ r.status }}</td></tr>{% endfor %}</table></div>
+<h2>Framework code</h2>
+{% for f in files %}<details class="panel"><summary><code>{{ f.path }}</code></summary><div class="code"><pre style="max-height:22rem;overflow:auto">{{ f.text }}</pre></div></details>{% endfor %}
+<script src="/static/js/quality.js?v=2"></script>
 {% endblock %}
