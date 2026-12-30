@@ -1,3 +1,4 @@
+{
 const $ = id => document.getElementById(id);
 const GOOD = '#22b573', BAD = '#ef4d67';
 let csrf = '', last = '';
@@ -80,9 +81,12 @@ function render(d) {
   if ($('start')) $('start').disabled = d.load.running;
 }
 
+const root = $('dash');
 async function refresh() {
+  if (!root.isConnected) return; // left the dashboard
   try {
     const d = await (await fetch('/quality/data')).json();
+    if (!root.isConnected) return;
     csrf = d.csrf;
     const now = JSON.stringify([d.history, d.load, d.load_runs, d.ui, d.running]);
     if (now !== last) { last = now; render(d); }
@@ -106,3 +110,5 @@ $('dl-html').addEventListener('click', async () => {
   URL.revokeObjectURL(link.href);
 });
 refresh();
+
+}

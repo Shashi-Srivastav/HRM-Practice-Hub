@@ -1,3 +1,4 @@
+{
 const $ = id => document.getElementById(id);
 const on = (id, event, fn) => $(id)?.addEventListener(event, fn);
 const say = text => $('result').textContent = text;
@@ -49,3 +50,5 @@ on('b-send', 'click', () => $('b-msg').textContent = $('b-mail').value ? 'Subscr
 on('b-all', 'change', e => [...document.querySelectorAll('.b-item')].slice(0, -1).forEach(b => b.checked = e.target.checked));
 on('b-sort', 'click', () => [...$('b-list').children].sort((a, b) => a.textContent.localeCompare(b.textContent)).forEach(li => $('b-list').append(li)));
 on('b-save', 'click', () => $('b-saved').textContent = 'Error: not saved');
+
+}

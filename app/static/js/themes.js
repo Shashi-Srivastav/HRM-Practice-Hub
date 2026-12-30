@@ -5,7 +5,8 @@
   const hint = document.getElementById('season-hint');
   const c = canvas.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W, H, theme, choice, bits = [], pile = [], balls = [], t = 0;
+  const CELL = 6;
+  let W, H, theme, choice, bits = [], pile = [], balls = [], spray = [], held = null, last = null, t = 0;
 
   const read = () => { try { return localStorage.getItem('season'); } catch { return null; } };
   const auto = () => {
@@ -22,7 +23,7 @@
     if (!hint) return;
     let closed;
     try { closed = sessionStorage.getItem('snowHint'); } catch {}
-    hint.hidden = theme !== 'christmas' || !!closed;
+    hint.hidden = theme !== 'christmas' || location.pathname !== '/' || !!closed;
     clearTimeout(timer);
     if (!hint.hidden) timer = setTimeout(() => hint.hidden = true, 6000);
   }
@@ -31,14 +32,90 @@
     hint.hidden = true;
   });
 
+  addEventListener('page:load', showHint);
+
   function start() {
     theme = choice === 'auto' ? auto() : choice;
-    W = canvas.width = innerWidth; H = canvas.height = innerHeight;
-    const count = { christmas: 60, winter: 28, summer: 14 }[theme] || 0;
-    bits = Array.from({ length: Math.round(Math.min(count, W / 14)) }, () => make(true));
-    pile = new Array(Math.ceil(W / 8) + 1).fill(0);
-    balls = [];
+    fit();
+    const count = { christmas: 90, winter: 28, summer: 14 }[theme] || 0;
+    bits = Array.from({ length: Math.round(Math.min(count, W / 10)) }, () => make(true));
+    pile = Array.from({ length: Math.ceil(W / CELL) + 1 }, (_, i) => 16 + Math.sin(i / 7) * 5); // some snow to play with at once
+    balls = []; spray = []; held = null;
     showHint();
+  }
+
+  function fit() {
+    W = canvas.width = innerWidth; H = canvas.height = innerHeight;
+  }
+
+  function resize() {
+    fit();
+    const columns = Math.ceil(W / CELL) + 1;
+    pile = Array.from({ length: columns }, (_, i) => pile[Math.floor(i / columns * pile.length)] || 0);
+    bits.forEach(p => p.x %= W);
+    balls.forEach(b => { b.x = Math.min(b.x, W - b.r); b.y = Math.min(b.y, H - b.r); });
+  }
+
+  // ---- snow physics ----
+  const index = x => Math.max(0, Math.min(pile.length - 1, Math.round(x / CELL)));
+  const floor = x => H - pile[index(x)];
+  const add = (x, amount) => { const i = index(x); pile[i] = Math.min(90, pile[i] + amount); };
+
+  function settle() { // steep piles slide until they reach a natural slope
+    for (let i = 0; i < pile.length - 1; i++) {
+      const d = pile[i] - pile[i + 1];
+      if (Math.abs(d) > 4) { const move = (Math.abs(d) - 4) * .25 * Math.sign(d); pile[i] -= move; pile[i + 1] += move; }
+    }
+  }
+
+  function kick(x, y, vx, vy, amount) {
+    for (let n = 0; n < amount && spray.length < 300; n++)
+      spray.push({ x, y, vx: vx * rand(.2, .7) + rand(-2, 2), vy: vy * rand(.1, .4) - rand(1, 5), r: rand(1.5, 3.5) });
+  }
+
+  function physics() {
+    settle();
+    spray = spray.filter(p => {
+      p.vy += .3; p.x += p.vx; p.y += p.vy; p.vx *= .99;
+      if (p.y < floor(p.x)) return p.x > 0 && p.x < W;
+      add(p.x, p.r * .35);
+      return false;
+    });
+    for (const b of balls) {
+      if (b === held) continue;
+      b.vy += .45; b.x += b.vx; b.y += b.vy;
+      if (b.x < b.r || b.x > W - b.r) { b.x = Math.max(b.r, Math.min(W - b.r, b.x)); b.vx *= -.7; }
+      const ground = floor(b.x);
+      if (b.y + b.r >= ground) {
+        if (b.vy > 7) kick(b.x, ground - 4, b.vx, -b.vy, 14);
+        b.y = ground - b.r; b.vy = Math.abs(b.vy) > 2 ? -b.vy * .35 : 0;
+        b.vx = b.vx * .985 + (pile[index(b.x - 18)] - pile[index(b.x + 18)]) * .012; // roll downhill
+        const i = index(b.x), take = Math.min(pile[i], Math.abs(b.vx) * .5);
+        pile[i] -= take; b.r = Math.min(55, Math.sqrt(b.r * b.r + take * 2.5)); // grow while rolling
+      }
+      b.spin += b.vx / b.r;
+    }
+    for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+      const a = balls[i], b = balls[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, gap = a.r + b.r - d;
+      if (gap <= 0) continue;
+      const nx = dx / d, ny = dy / d, ma = a.r * a.r, mb = b.r * b.r, share = mb / (ma + mb);
+      a.x -= nx * gap * share; a.y -= ny * gap * share; b.x += nx * gap * (1 - share); b.y += ny * gap * (1 - share);
+      const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      if (closing < 0) {
+        const push = -1.5 * closing / (1 / ma + 1 / mb);
+        a.vx -= push * nx / ma; a.vy -= push * ny / ma; b.vx += push * nx / mb; b.vy += push * ny / mb;
+      }
+    }
+  }
+
+  function snowball(b) {
+    c.save(); c.translate(b.x, b.y);
+    const shade = c.createRadialGradient(-b.r * .35, -b.r * .35, 1, 0, 0, b.r);
+    shade.addColorStop(0, '#fff'); shade.addColorStop(1, '#c4d8f2');
+    circle(0, 0, b.r, shade, '#8fb0d8');
+    c.rotate(b.spin);
+    for (const [x, y] of [[.5, .1], [-.3, .45], [-.15, -.55]]) circle(x * b.r, y * b.r, b.r * .08, '#b4cbea');
+    c.restore();
   }
 
   function circle(x, y, r, fill, line) {
@@ -84,9 +161,8 @@
         p.y += theme === 'summer' ? -p.s * .3 : p.s * .8;
         p.x += Math.sin(t / 60 + p.a) * .3; p.a += .004;
       }
-      const i = Math.max(0, Math.min(pile.length - 1, Math.round(p.x / 8)));
-      if (theme === 'christmas' && p.y > H - pile[i]) {
-        if (pile[i] < 28) for (let d = -2; d <= 2; d++) if (pile[i + d] !== undefined) pile[i + d] += (3 - Math.abs(d)) * .3;
+      if (theme === 'christmas' && p.y > floor(p.x)) {
+        if (pile[index(p.x)] < 45) for (let d = -2; d <= 2; d++) add(p.x + d * CELL, (3 - Math.abs(d)) * .28);
         Object.assign(p, make(false));
       }
       if (p.y < -25 || p.y > H + 20) Object.assign(p, make(false), theme === 'summer' ? { y: H } : {});
@@ -95,27 +171,60 @@
       else circle(p.x, p.y, p.r, 'rgba(255,170,40,.35)');
     }
     if (theme === 'christmas') {
+      physics();
       c.beginPath(); c.moveTo(0, H);
-      pile.forEach((h, i) => c.lineTo(i * 8, H - h));
-      c.lineTo(W, H); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#9db8e0'; c.stroke();
-      for (const b of balls) circle(b.x, H - b.r, b.r, '#fff', '#8fb0d8');
+      pile.forEach((h, i) => c.lineTo(i * CELL, H - h));
+      c.lineTo(W, H);
+      const snow = c.createLinearGradient(0, H - 70, 0, H);
+      snow.addColorStop(0, '#fff'); snow.addColorStop(1, '#d6e6fa');
+      c.fillStyle = snow; c.fill(); c.strokeStyle = '#9db8e0'; c.stroke();
+      spray.forEach(p => circle(p.x, p.y, p.r, '#fff', '#9db8e0'));
+      balls.forEach(snowball);
     }
     if (theme === 'summer') summer();
     requestAnimationFrame(draw);
   }
 
-  // Sweep the mouse along the bottom to roll the fallen snow into a ball.
+  // Move to kick snow, drag to scoop or grab a ball, release to throw, double-click to burst.
+  const ballAt = e => balls.find(b => Math.hypot(e.clientX - b.x, e.clientY - b.y) < b.r + 6);
+  const busyArea = e => e.target.closest('a,button,input,select,textarea,label,summary,table,dialog,nav,pre,[draggable],.box');
+
   addEventListener('pointermove', e => {
-    if (theme !== 'christmas' || e.clientY < H - 60) return;
-    let ball = balls.find(b => Math.abs(b.x - e.clientX) < b.r + 30);
-    let got = 0;
-    const mid = Math.round(e.clientX / 8);
-    for (let i = mid - 3; i <= mid + 3; i++) if (pile[i] > 0) { got += pile[i]; pile[i] = 0; }
-    if (!ball && got > 2) balls.push(ball = { x: e.clientX, r: 4 });
-    if (ball) { ball.x = e.clientX; ball.r = Math.min(45, Math.sqrt(ball.r * ball.r + got * 2)); }
+    if (theme !== 'christmas') return;
+    const x = e.clientX, y = e.clientY, vx = last ? x - last.x : 0, vy = last ? y - last.y : 0;
+    last = { x, y };
+    if (held) {
+      held.x = x; held.y = Math.min(y, H - held.r);
+      held.vx = Math.max(-25, Math.min(25, vx)); held.vy = Math.max(-25, Math.min(25, vy));
+      held.spin += vx / held.r;
+      return;
+    }
+    const speed = Math.hypot(vx, vy), i = index(x);
+    if (y > floor(x) - 8 && speed > 3 && pile[i] > 2) {
+      const take = Math.min(pile[i], speed * .4);
+      pile[i] -= take;
+      kick(x, floor(x) - 4, vx, vy, Math.ceil(take / 2));
+    }
+    balls.forEach(b => { if (Math.hypot(x - b.x, y - b.y) < b.r) { b.vx += vx * .25; b.vy += vy * .15 - 1; } });
   });
+  addEventListener('pointerdown', e => {
+    if (theme !== 'christmas' || e.button || busyArea(e)) return;
+    held = ballAt(e);
+    if (!held && e.clientY > floor(e.clientX) - 30 && balls.length < 15) {
+      const i = index(e.clientX);
+      for (let d = -3; d <= 3; d++) if (pile[i + d]) pile[i + d] *= .4;
+      balls.push(held = { x: e.clientX, y: e.clientY, r: 14, vx: 0, vy: 0, spin: 0 });
+    }
+    if (held) e.preventDefault();
+    last = { x: e.clientX, y: e.clientY };
+  });
+  addEventListener('pointerup', () => held = null);
+  addEventListener('pointercancel', () => held = null);
   addEventListener('dblclick', e => {
-    balls = balls.filter(b => Math.hypot(e.clientX - b.x, e.clientY - (H - b.r)) > b.r + 4);
+    const b = theme === 'christmas' && ballAt(e);
+    if (!b) return;
+    balls = balls.filter(x => x !== b);
+    kick(b.x, b.y, 0, -8, Math.round(b.r * 2));
   });
 
   function choose(value) {
@@ -135,7 +244,7 @@
     choose(value);
   });
   addEventListener('click', e => { if (!e.target.closest('.theme')) picker.parentElement.open = false; });
-  addEventListener('resize', start);
+  addEventListener('resize', resize);
   const saved = read();
   choose(['auto', 'christmas', 'winter', 'summer', 'off'].includes(saved) ? saved : 'auto');
   draw();

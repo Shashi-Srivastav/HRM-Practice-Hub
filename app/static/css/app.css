@@ -108,3 +108,8 @@ nav a{font-size:.88rem;padding:.3rem .65rem;white-space:nowrap}
 .journey{text-align:center;margin-bottom:3rem}.journey[hidden]{display:none}
 div.card,a.card{transition:transform .2s,border-color .2s}
 @media(max-width:46rem){.login{grid-template-columns:1fr}}
+nav a{font-size:.84rem;padding:.3rem .55rem}
+@media(max-width:62rem){nav{flex-wrap:wrap}.brand{width:100%}}
+body.loading{cursor:progress}
+body.loading nav{box-shadow:0 3px 0 var(--brand)}
+[data-season=christmas] body{touch-action:pan-y;user-select:auto}

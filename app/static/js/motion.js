@@ -1,4 +1,5 @@
 // Scroll reveal and hover tilt. Switched off for automated browsers and reduced motion.
+function motion() {
 if (!navigator.webdriver && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const seen = new IntersectionObserver(list => list.forEach(e => e.isIntersecting && e.target.classList.add('in')), { threshold: .12 });
   document.querySelectorAll('.story').forEach(s => { s.classList.add('wait'); seen.observe(s); });
@@ -12,3 +13,6 @@ if (!navigator.webdriver && !matchMedia('(prefers-reduced-motion: reduce)').matc
   document.querySelectorAll('.scene').forEach(s => tilt(s, s.firstElementChild, 24));
   document.querySelectorAll('div.card:not(.answer), a.card, .kpi').forEach(c => tilt(c, c, 8));
 }
+}
+motion();
+addEventListener('page:load', motion);

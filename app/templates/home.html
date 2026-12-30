@@ -22,11 +22,11 @@
   <div class="cards">{% for x in items %}<div class="card">✓ {{ x }}</div>{% endfor %}</div></div>{% endfor %}
 <h2 style="text-align:center">Try a challenge</h2>
 <div class="cards">{% for t, d, url in [('Bug hunt','Find all 8 UI defects.','/automation/bugs'),('CRUD race','Add, edit and delete an employee by script.','/automation/employees'),('Status codes','Make the API return 409, then 422.','/api-testing'),('Stress it','Run a load test and explain the p95.','/quality')] %}<a class="card" href="{{ url }}"><h2>{{ t }}</h2><p>{{ d }}</p><span class="pill">Start →</span></a>{% endfor %}</div>
-<script>
+<script>{
 document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-step]').forEach(x => x.setAttribute('aria-pressed', x === b));
   document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== b.dataset.step);
   document.getElementById('bar').style.width = (+b.dataset.step + 1) / 6 * 100 + '%';
 });
-</script>
+}</script>
 {% endblock %}
