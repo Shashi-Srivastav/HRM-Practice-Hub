@@ -11,7 +11,9 @@ if (!navigator.webdriver && !matchMedia('(prefers-reduced-motion: reduce)').matc
     area.addEventListener('pointerleave', () => target.style.transform = '');
   };
   document.querySelectorAll('.scene').forEach(s => tilt(s, s.firstElementChild, 24));
-  document.querySelectorAll('div.card:not(.answer), a.card, .kpi').forEach(c => tilt(c, c, 8));
+  if (!location.pathname.startsWith('/api-testing') && !location.pathname.startsWith('/automation'))
+    // never tilt a box someone has to click or type inside
+    document.querySelectorAll('div.card:not(.answer), a.card, .kpi').forEach(c => { if (!c.querySelector('button, input, select, textarea')) tilt(c, c, 8); });
 }
 }
 motion();

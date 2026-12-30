@@ -1,3 +1,5 @@
+from playwright.sync_api import expect
+
 from pages.base_page import BasePage
 
 
@@ -15,9 +17,11 @@ class EmployeePage(BasePage):
     def add(self, data):
         self.fill(data)
         self.by("emp-save").click()
+        expect(self.by("message")).to_be_visible()  # the page updates without reloading
 
     def edit(self, email, **changes):
         self.row(email).get_by_role("link", name="Edit").click()
+        expect(self.page.get_by_role("heading", name="Edit employee")).to_be_visible()
         for field, value in changes.items():
             self.by(f"emp-{field}").fill(value)
         self.by("emp-save").click()

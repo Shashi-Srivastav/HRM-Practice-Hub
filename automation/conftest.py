@@ -3,6 +3,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
+from playwright.sync_api import expect
 
 from config import BASE_URL, PASSWORD, USERNAME
 from pages.employee_page import EmployeePage
@@ -42,7 +43,9 @@ def base_url():
 def auth_state(browser, base_url, tmp_path_factory):
     """Log in once and reuse the session in every test."""
     context = browser.new_context(base_url=base_url)
-    LoginPage(context.new_page()).open().login(USERNAME, PASSWORD)
+    page = context.new_page()
+    LoginPage(page).open().login(USERNAME, PASSWORD)
+    expect(page.get_by_test_id("page-title")).to_be_visible()  # wait for the session cookie
     path = tmp_path_factory.mktemp("auth") / "state.json"
     context.storage_state(path=path)
     context.close()

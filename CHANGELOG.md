@@ -1,5 +1,11 @@
 # Changelog
 
+## v22
+Final release: larger aligned header, redesigned UI Automation screens, spacing fixes, no tilt on the API page.
+
+## v21
+Postman practice API with posts and a request console; test framework moved to the Dashboard with coverage; richer home page; test timing fix.
+
 ## v19
 Documentation updated.
 

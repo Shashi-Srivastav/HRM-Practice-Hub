@@ -46,7 +46,7 @@ const note = (id, text) => $(`${id}-note`).textContent = text;
 function render(d) {
   $('source').textContent = d.running ? `Running ${d.running} tests…` : d.source;
   const latest = {};
-  d.history.forEach(r => latest[r.section] = r);
+  d.history.filter(r => r.suite !== 'ui').forEach(r => latest[r.section] = r);
   const sum = key => Object.values(latest).reduce((s, r) => s + r[key], 0);
   const groups = {};
   d.ui.forEach(r => { const g = groups[area(r.file)] ||= [0, 0]; g[r.status === 'passed' ? 0 : 1]++; });
@@ -55,8 +55,8 @@ function render(d) {
   $('ui').innerHTML = legend + bars(Object.entries(groups).map(([k, [p, f]]) => stack(k, p, f)), 'Test area', 'Tests');
   note('ui', d.ui.length ? `Right now: ${uiFail.length} of ${d.ui.length} failed. ${real} of those are outside the planted bugs.` : '');
   $('api').innerHTML = legend + bars(Object.entries(latest).map(([k, r]) => stack(area(k), r.passed, r.failed)), 'API section', 'Tests');
-  note('api', Object.keys(latest).length ? `Right now: ${sum('passed')} passed and ${sum('failed')} failed across ${Object.keys(latest).length} sections.` : 'Press Run all on the API page to fill this.');
-  $('history').innerHTML = legend + bars(d.history.map((r, i) => stack(`#${i + 1}`, r.passed, r.failed, `Run ${i + 1}, ${r.section}, ${r.at}`)), 'Run number', 'Tests');
+  note('api', Object.keys(latest).length ? `Right now: ${sum('passed')} passed and ${sum('failed')} failed across ${Object.keys(latest).length} sections.` : 'Press Run all API tests on the Run tests tab.');
+  $('history').innerHTML = legend + bars(d.history.map((r, i) => stack(`#${i + 1}`, r.passed, r.failed, `Run ${i + 1}, ${r.suite || 'api'} ${r.section}, ${r.at}`)), 'Run number', 'Tests');
   note('history', d.history.length ? 'Each bar is one section run. Hover a bar to see its section and time.' : '');
 
   const points = d.load.points, ms = points.map(p => p.ms).sort((a, b) => a - b);
@@ -76,10 +76,69 @@ function render(d) {
   $('slow').innerHTML = bars(slow.map((r, i) => ({ label: `${i + 1}`, parts: [[r.time, '#d6459b']], tip: r.name })), 'Rank', 'Seconds');
   $('slow-names').innerHTML = slow.map(r => `<li><code>${safe(r.name)}</code> ${r.time} s</li>`).join('');
   note('slow', slow.length ? `Right now: the slowest is ${slow[0].name} at ${slow[0].time} s.` : '');
+  const count = (obj, color) => Object.entries(obj).map(([k, v]) => ({ label: k, tip: `${k}: ${v}`, parts: [[v, color]] }));
+  $('live-dept').innerHTML = bars(count(d.live.departments, '#5146e5'), 'Department', 'Records');
+  $('live-leave').innerHTML = bars(count(d.live.leave, '#0f8fd6'), 'Status', 'Records');
+  renderTests(d);
+  renderCoverage(d.coverage);
   if (d.load.running) $('load-note').textContent = `Running: ${points.length} of ${d.load.total}`;
   else if ($('load-note').textContent.startsWith('Running') || $('load-note').textContent === 'Starting…') $('load-note').textContent = 'Finished.';
   if ($('start')) $('start').disabled = d.load.running;
 }
+
+let data, filter = '';
+const open = new Set();
+function renderTests(d) {
+  data = d;
+  const word = $('find').value.toLowerCase(), busy = !!d.running || !d.csrf;
+  $('run-state').textContent = d.running ? `Running ${d.running}…` : d.error || 'Ready';
+  document.querySelectorAll('[data-run]').forEach(b => b.disabled = busy);
+  $('studio').innerHTML = d.catalog.filter(s => !filter || s.suite === filter).map(s => {
+    const done = d.results[s.id];
+    const saved = s.suite === 'ui' ? d.ui.filter(r => r.file === `test_${s.name}`) : [];
+    const rows = done ? done.rows : saved;
+    const tests = s.tests.filter(t => `${t.title} ${s.name}`.toLowerCase().includes(word));
+    if (!tests.length) return '';
+    const failed = rows.filter(r => r.status !== 'passed').length;
+    const lines = tests.map(t => {
+      const hits = rows.filter(r => r.name.split('[')[0] === t.name);
+      const status = !hits.length ? 'pending' : hits.every(r => r.status === 'passed') ? 'passed' : 'failed';
+      const time = hits.length ? `${hits.reduce((n, r) => n + r.time, 0).toFixed(2)} s` : '–';
+      const message = hits.find(r => r.message)?.message;
+      return `<div class="case"><span class="badge ${status}">${status}</span><span>${safe(t.title)}</span><small>${time}</small>${message ? `<code>${safe(message)}</code>` : ''}</div>`;
+    }).join('');
+    return `<details class="suite" data-id="${s.id}" ${open.has(s.id) || word ? 'open' : ''}><summary><span class="badge">${s.suite.toUpperCase()}</span><b>${safe(s.name.replace('_', ' '))}</b><small>${rows.length ? `${rows.length - failed} passed, ${failed} failed` : `${s.tests.length} tests, not run`}</small></summary>
+      <div class="row"><button data-run="${s.id}" data-testid="run-${s.suite}-${s.name}" ${busy ? 'disabled' : ''}>▶ Run this file</button>${done ? `<a target="_blank" href="/quality/tests/report/${s.suite}/${s.name}">HTML report</a>` : ''}</div>${lines}</details>`;
+  }).join('') || '<p>No test matches.</p>';
+  $('studio').querySelectorAll('details').forEach(e => e.ontoggle = () => e.open ? open.add(e.dataset.id) : open.delete(e.dataset.id));
+}
+function renderCoverage(c) {
+  const block = (title, items) => {
+    const done = items.filter(i => i.covered).length, pct = items.length ? Math.round(done / items.length * 100) : 0;
+    return `<div class="panel"><h2>${safe(title)}</h2><div class="progress"><i style="width:${pct}%"></i></div><p>${done} of ${items.length} covered (${pct}%)</p><div class="tags">${items.map(i => `<span class="tag ${i.covered ? 'yes' : 'no'}">${i.covered ? '✓' : '✕'} ${safe(i.name)}</span>`).join('')}</div></div>`;
+  };
+  $('cover').innerHTML = c.ui.map(s => block(`UI screen: ${s.name}`, s.items)).join('') + block('API routes', c.api);
+}
+function show(view) {
+  document.querySelectorAll('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== view);
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === view));
+  try { sessionStorage.setItem('qview', view); } catch {}
+}
+$('dash').addEventListener('click', async e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.view) return show(t.dataset.view);
+  if ('filter' in t.dataset) { filter = t.dataset.filter; return renderTests(data); }
+  if (!t.dataset.run) return;
+  document.querySelectorAll('[data-run]').forEach(b => b.disabled = true);
+  $('run-state').textContent = 'Starting…';
+  const res = await fetch(`/quality/tests/run/${t.dataset.run}`, { method: 'POST', headers: { 'X-CSRF': csrf } });
+  if (!res.ok) $('run-state').textContent = (await res.json()).detail;
+});
+$('find').addEventListener('input', () => data && renderTests(data));
+let first = 'how';
+try { first = sessionStorage.getItem('qview') || 'how'; } catch {}
+show(first);
 
 const root = $('dash');
 async function refresh() {
@@ -88,9 +147,9 @@ async function refresh() {
     const d = await (await fetch('/quality/data')).json();
     if (!root.isConnected) return;
     csrf = d.csrf;
-    const now = JSON.stringify([d.history, d.load, d.load_runs, d.ui, d.running]);
+    const now = JSON.stringify([d.history, d.load, d.load_runs, d.ui, d.running, d.results, d.error, d.catalog, d.live, d.coverage]);
     if (now !== last) { last = now; render(d); }
-    setTimeout(refresh, d.load.running ? 400 : 3000);
+    setTimeout(refresh, d.load.running ? 400 : 2500);
   } catch { setTimeout(refresh, 5000); }
 }
 $('start')?.addEventListener('click', async () => {

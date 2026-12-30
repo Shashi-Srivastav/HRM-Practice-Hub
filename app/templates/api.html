@@ -1,8 +1,26 @@
 {% extends "base.html" %}{% block content %}
-<div class="hero"><h1 data-testid="api-title">API testing lab</h1>
-<p>Full CRUD on a separate database, ready for Postman.</p>
+<div class="hero"><h1 data-testid="api-title">API practice</h1>
+<p>A free practice REST API for Postman: CRUD, tokens, query parameters and assertions.</p>
 <a class="button" href="/static/postman/hrm-api-lab.json" download data-testid="download-collection">Download Postman collection</a></div>
-{% include "api_studio.html" %}
+<h2>Try a request here</h2>
+<div class="card" id="play">
+  <div class="row"><select id="p-method" data-testid="play-method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select>
+  <input id="p-path" value="/api/lab/employees?limit=3" data-testid="play-path" style="flex:1"><button id="p-send" data-testid="play-send">Send</button></div>
+  <div class="row chips">{% for label, m, path, body in [('List','GET','/api/lab/employees?limit=3',''),('Filter and sort','GET','/api/lab/employees?department=QA&sort=salary&order=desc',''),('Create employee','POST','/api/lab/employees','{"first_name":"Ravi","last_name":"Mehta","email":"ravi@lab.test","department":"QA","salary":55000}'),('Posts of one employee','GET','/api/lab/posts?employee_id=1',''),('Create post','POST','/api/lab/posts','{"employee_id":1,"title":"Hello","body":"My first post"}'),('Change salary','PATCH','/api/lab/employees/1','{"salary":60000}'),('Force a 404','GET','/api/lab/employees/9999','')] %}<button type="button" class="chip" data-m="{{ m }}" data-path="{{ path }}" data-body="{{ body }}">{{ label }}</button>{% endfor %}</div>
+  <label><input type="checkbox" id="p-auth" checked data-testid="play-auth"> Send X-API-Key</label>
+  <label>JSON body<textarea id="p-body" rows="4" data-testid="play-body"></textarea></label>
+  <p id="p-status" data-testid="play-status">No request sent yet.</p>
+  <div class="code"><pre id="p-response" data-testid="play-response">The response appears here.</pre></div>
+  <p>Postman assertion for this result:</p><div class="code"><pre id="p-assert">Send a request first.</pre></div>
+</div>
+<script src="/static/js/playground.js?v=1"></script>
+<h2>Resources</h2>
+<div class="scroll"><table><tr><th>Resource</th><th>Endpoints (after /api/lab)</th><th>Query parameters</th></tr>
+<tr><td>Employees</td><td><code>GET POST /employees</code><br><code>GET PUT PATCH DELETE /employees/{id}</code></td><td>search, department, sort, order, page, limit</td></tr>
+<tr><td>Posts</td><td><code>GET POST /posts</code><br><code>GET PUT PATCH DELETE /posts/{id}</code></td><td>employee_id, search</td></tr></table></div>
+<h2>Practice challenges</h2>
+<div class="cards">{% for t, d in [('1. Read','List QA staff, highest salary first. Assert every row is QA.'),('2. Create and chain','Create an employee, save the id, then create a post for it.'),('3. Negative','Get a 401, a 404, a 409 and a 422, and assert each.'),('4. Clean up','Delete what you created and confirm a 404.')] %}<div class="card"><h2>{{ t }}</h2><p>{{ d }}</p></div>{% endfor %}</div>
+
 <h2>Practice lab guide</h2>
 <div class="cards">
 <div class="card"><h2>Credentials</h2><p><code>POST /api/lab/token</code><br><code>{"username":"lab","password":"lab123"}</code></p><p>Then send <code>Authorization: Bearer &lt;token&gt;</code>, or <code>X-API-Key: {{ key }}</code>.</p></div>
@@ -109,9 +127,4 @@ def create(body: EmployeeIn, ...):</pre></div>
 <h2>If something fails</h2>
 <div class="scroll"><table><tr><th>You see</th><th>Cause and fix</th></tr>
 {% for a, b in [('Could not send request','The server is not running. Start it first.'),('401','The key or token is missing or wrong.'),('404','No employee has that id, or the URL is wrong.'),('409','That email is already used. Change it.'),('422','A field is missing or breaks a rule. Read the response body.'),('400','PATCH was sent with an empty object.')] %}<tr><td>{{ a }}</td><td>{{ b }}</td></tr>{% endfor %}</table></div>
-{% from "_story.html" import story %}
-<div class="stories">
-{{ story('Understand', 'One request, one answer', 'A client sends a method, a path and sometimes a body. The server replies with a status code and JSON.', ['GET reads, POST creates', 'PUT and PATCH change, DELETE removes', 'The status code tells you what happened'], ['POST /api/employees', 'Authorization: Bearer …', '201 Created']) }}
-{{ story('Verify', 'Check more than the status', 'A good API test also checks the body and the side effect.', ['Read the record back', 'Try invalid input', 'Try without a token'], ['status == 201', 'GET by id matches', 'no token → 401']) }}
-</div>
 {% endblock %}

@@ -4,4 +4,3 @@
 __pycache__/
 .secret_key
 reports/
-automation/

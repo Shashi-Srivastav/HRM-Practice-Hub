@@ -3,11 +3,15 @@ import csv, io, json, os, secrets, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from . import api_runner
+from sqlalchemy.orm import Session
+
+from ..database import get_db
+from ..models import Employee, LeaveRequest
+from . import api_runner, coverage
 from .pages import framework_data, page, read_results
 
 router = APIRouter(prefix="/quality", include_in_schema=False)
@@ -40,10 +44,24 @@ def collect():
         history, result = saved.get("history", []), saved.get("load", load)
         runs = saved.get("load_runs", [])
         source = f"Recorded sample run, {saved.get('date', 'no date')}. Run tests locally for live data."
+    return {"history": history[-40:], "load": {**result, "running": load["running"]}, "load_runs": runs[-10:],
+            "ui": ui_results(), "source": source, "running": api_runner.state["running"]}
+
+
+def ui_results():
+    """Newest result per UI file: dashboard runs, else run.ps1, else the saved snapshot."""
+    base = read_json("app/framework.json", {}).get("results", [])
     junit = Path("automation/reports/junit.xml")
-    ui = read_results(junit) if junit.exists() else read_json("app/framework.json", {}).get("results", [])
-    return {"load_runs": runs[-10:], "history": history[-40:], "load": {**result, "running": load["running"]}, "ui": ui,
-            "source": source, "running": api_runner.state["running"]}
+    if junit.exists():
+        base = read_results(junit)
+    files = {r["file"]: [] for r in base}
+    for r in base:
+        files[r["file"]].append(r)
+    for xml in sorted(Path("automation/reports").glob("*.xml")):
+        if xml.name != "junit.xml" and (not junit.exists() or xml.stat().st_mtime >= junit.stat().st_mtime):
+            name = f"test_{xml.stem}"
+            files[name] = [{**r, "file": name, "planted": "planted" in name} for r in api_runner.parse(xml)]
+    return [r for rows in files.values() for r in rows]
 
 
 def run_load(url, users, total):
@@ -82,9 +100,12 @@ def dashboard(request: Request):
 
 
 @router.get("/data")
-def data(request: Request):
+def data(request: Request, db: Session = Depends(get_db)):
+    people, leaves = db.query(Employee).all(), db.query(LeaveRequest).all()
     token = request.session.setdefault("csrf", secrets.token_hex(16)) if "user" in request.session else ""
-    return {**collect(), "csrf": token}
+    return {**collect(), "csrf": token, "catalog": api_runner.catalog(), "results": api_runner.state["results"],
+            "error": api_runner.state["error"], "live": coverage.live(people, leaves),
+            "coverage": {"ui": coverage.ui_features(), "api": coverage.api_routes(request.app)}}
 
 
 @router.post("/load", status_code=202)

@@ -43,12 +43,25 @@ class Staff(Base):
     salary: Mapped[int]
 
 
+class Post(Base):
+    __tablename__ = "posts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int]
+    title: Mapped[str]
+    body: Mapped[str]
+
+
+POSTS = [(1, "Release notes", "Version one is ready."), (1, "Test plan", "Smoke tests first."),
+         (2, "Welcome", "Hello from IT."), (4, "Bug found", "The total is wrong.")]
+
+
 def reset_data():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     with Session(engine) as db:
         db.add_all(Staff(first_name=f, last_name=l, department=d, salary=s,
                          email=f"{f.lower()}@lab.test") for f, l, d, s in SEED)
+        db.add_all(Post(employee_id=e, title=t, body=b) for e, t, b in POSTS)
         db.commit()
 
 
@@ -62,6 +75,19 @@ if empty:
 def db_session():
     with Session(engine) as db:
         yield db
+
+
+class PostIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    employee_id: int = Field(ge=1)
+    title: str = Field(min_length=1, max_length=80)
+    body: str = Field(min_length=1, max_length=500)
+
+
+class PostPatch(PostIn):
+    employee_id: int = Field(None, ge=1)
+    title: str = Field(None, min_length=1, max_length=80)
+    body: str = Field(None, min_length=1, max_length=500)
 
 
 class EmployeeIn(BaseModel):
@@ -180,6 +206,62 @@ def delete(item: Staff = Depends(find), db: Session = Depends(db_session)):
 def reset():
     reset_data()
     return {"message": "Data reset", "count": len(SEED)}
+
+
+def find_post(post_id: int, db: Session = Depends(db_session)) -> Post:
+    item = db.get(Post, post_id)
+    if not item:
+        raise HTTPException(404, "Post not found")
+    return item
+
+
+def save_post(db: Session, item: Post, data: dict):
+    if "employee_id" in data and not db.get(Staff, data["employee_id"]):
+        raise HTTPException(422, "No employee with that employee_id")
+    for key, value in data.items():
+        setattr(item, key, value)
+    item = db.merge(item)
+    db.commit()
+    return {c.name: getattr(item, c.name) for c in Post.__table__.columns}
+
+
+@api.get("/posts")
+def list_posts(employee_id: int | None = None, search: str = "", db: Session = Depends(db_session)):
+    q = select(Post)
+    if employee_id:
+        q = q.where(Post.employee_id == employee_id)
+    if search:
+        q = q.where(Post.title.icontains(search))
+    return [{c.name: getattr(p, c.name) for c in Post.__table__.columns} for p in db.scalars(q)]
+
+
+@api.get("/posts/{post_id}")
+def get_post(item: Post = Depends(find_post)):
+    return {c.name: getattr(item, c.name) for c in Post.__table__.columns}
+
+
+@api.post("/posts", status_code=201, dependencies=[Depends(auth)])
+def create_post(body: PostIn, db: Session = Depends(db_session)):
+    return save_post(db, Post(), body.model_dump())
+
+
+@api.put("/posts/{post_id}", dependencies=[Depends(auth)])
+def replace_post(body: PostIn, item: Post = Depends(find_post), db: Session = Depends(db_session)):
+    return save_post(db, item, body.model_dump())
+
+
+@api.patch("/posts/{post_id}", dependencies=[Depends(auth)])
+def update_post(body: PostPatch, item: Post = Depends(find_post), db: Session = Depends(db_session)):
+    data = body.model_dump(exclude_unset=True)
+    if not data:
+        raise HTTPException(400, "Nothing to update")
+    return save_post(db, item, data)
+
+
+@api.delete("/posts/{post_id}", status_code=204, dependencies=[Depends(auth)])
+def delete_post(item: Post = Depends(find_post), db: Session = Depends(db_session)):
+    db.delete(db.merge(item))
+    db.commit()
 
 
 # ---- Deliberate API defects. Do not fix: tests are meant to fail here. ----

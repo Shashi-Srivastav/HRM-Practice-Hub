@@ -18,3 +18,14 @@ td.passed{color:#178a55;font-weight:700}td.failed{color:#d93654;font-weight:700}
 .row label input{width:6rem;display:inline-block;margin-left:.4rem}
 @media(max-width:46rem){.actions,.kpis{grid-template-columns:1fr 1fr}}
 @media print{nav,footer,.noexport,canvas{display:none!important}.panel{break-inside:avoid;box-shadow:none}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+.tabs{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin:0 0 1.5rem}
+[data-pane][hidden]{display:none}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+details.suite summary{display:flex;gap:.8rem;align-items:center;cursor:pointer;text-transform:capitalize}
+details.suite summary small{margin-left:auto;color:var(--muted);text-transform:none}details.suite summary .badge{padding:.15rem .6rem}
+details.suite .row{margin:.75rem 0}
+.tags{display:flex;flex-wrap:wrap;gap:.4rem}
+.tag{font:600 .78rem "JetBrains Mono",monospace;border-radius:8px;padding:.25rem .6rem;overflow-wrap:anywhere}
+.tag.yes{background:#22b57322;color:#178a55}.tag.no{background:#ef4d6722;color:#d93654}
+@media(max-width:46rem){.pair{grid-template-columns:1fr}}
+@media print{.tabs{display:none}}
