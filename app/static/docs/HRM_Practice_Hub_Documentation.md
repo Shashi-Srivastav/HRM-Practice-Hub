@@ -27,7 +27,7 @@ A small HR web app built to be tested. It combines an application, a UI automati
 | Home | `/` | no |
 | UI Automation | `/automation/employees`, `leave`, `forms`, `actions`, `widgets`, `bugs` | yes |
 | API Automation | `/api-testing` | page no, running tests yes |
-| AI Automation | `/ai` | yes |
+| AI Automation (not in the header; open from Home or the footer) | `/ai` | yes |
 | Dashboard | `/quality` (`/framework` redirects here) | view no, load test yes |
 | Docs | `/documentation` | no |
 

@@ -113,3 +113,12 @@ nav a{font-size:.84rem;padding:.3rem .55rem}
 body.loading{cursor:progress}
 body.loading nav{box-shadow:0 3px 0 var(--brand)}
 [data-season=christmas] body{touch-action:pan-y;user-select:auto}
+.suites{display:grid;gap:1rem;margin:1.25rem 0}
+.suite{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1.25rem 1.5rem;box-shadow:var(--shadow)}
+.suite-head{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;margin-bottom:.75rem}
+.suite-head>div{margin-right:auto}.suite-head h3{margin:0;text-transform:capitalize;font-size:1.15rem}.suite-head small{color:var(--muted)}
+.suite details{margin-bottom:.5rem}.suite summary{cursor:pointer;color:var(--brand);font-weight:600}
+.case{display:grid;grid-template-columns:5.5rem minmax(0,1fr) 4rem;gap:.25rem 1rem;align-items:center;padding:.65rem 0;border-top:1px solid var(--line)}
+.case small{text-align:right;color:var(--muted)}.case code{grid-column:2/-1;overflow-wrap:anywhere}
+.badge{text-align:center;text-transform:capitalize;font-size:.8rem;font-weight:700;border-radius:99px;padding:.15rem 0;background:var(--soft);color:var(--muted)}
+.badge.passed{background:#22b57326;color:#178a55}.badge.failed{background:#ef4d6726;color:#d93654}

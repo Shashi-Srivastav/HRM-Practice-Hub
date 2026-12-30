@@ -1,7 +1,7 @@
 <h2>API automation framework</h2>
 {% if not request.session.user %}<div class="card"><p><a href="/login">Log in</a> to see live data and run the tests.</p></div>{% else %}
 <div class="row"><button id="run-all" data-run="all" data-testid="run-all">▶ Run all sections</button><span class="pill" id="run-state" data-testid="run-state">Ready</span></div>
-<div class="cards" id="studio" data-testid="studio"></div>
+<div class="suites" id="studio" data-testid="studio"></div>
 <script>{
 (() => {
   const box = document.getElementById('studio'), note = document.getElementById('run-state');
@@ -21,24 +21,25 @@
     if (now !== last) {
       last = now; box.replaceChildren();
       for (const [name, tests] of Object.entries(s.catalog)) {
-        const card = el('div', '', 'card'), done = s.results[name], rows = s.data[name];
+        const card = el('div', '', 'suite'), done = s.results[name], rows = s.data[name];
         card.dataset.testid = `section-${name}`;
-        card.append(el('h2', name.replace('_', ' ').toUpperCase()));
-        if (rows) {
-          card.append(el('span', `${rows.length} live records from the UI`, 'pill'));
-          const list = el('div', '', 'long'); rows.forEach(r => list.append(el('div', r))); card.append(list);
-        }
+        const head = el('div', '', 'suite-head'), title = el('div', '');
+        const ok = done ? done.rows.filter(r => r.status === 'passed').length : 0;
+        title.append(el('h3', name.replace('_', ' ')), el('small', done ? `${ok} passed, ${done.rows.length - ok} failed at ${done.at}` : `${tests.length} tests, not run yet`));
+        head.append(title);
+        if (done) { const link = el('a', 'HTML report'); link.href = `/api-testing/report/${name}`; link.target = '_blank'; head.append(link); }
         const play = el('button', '▶ Run tests'); play.dataset.testid = `run-${name}`; play.dataset.run = name; play.disabled = !!s.running;
-        card.append(play);
-        if (done) {
-          const ok = done.rows.filter(r => r.status === 'passed').length;
-          card.append(el('p', `${ok} passed, ${done.rows.length - ok} failed at ${done.at}`));
-          const link = el('a', 'Open HTML report'); link.href = `/api-testing/report/${name}`; link.target = '_blank'; card.append(link);
+        head.append(play);
+        card.append(head);
+        if (rows) {
+          const live = el('details', ''); live.append(el('summary', `${rows.length} live records from the UI`));
+          const list = el('div', '', 'long'); rows.forEach(r => list.append(el('div', r))); live.append(list); card.append(live);
         }
         for (const t of tests) {
-          const r = done?.rows.find(x => x.name === t.name);
-          const line = el('p', `${r ? (r.status === 'passed' ? '✅' : '❌') : '○'} ${t.title}${r ? ` (${r.time}s)` : ''}`);
-          if (r?.message) { const d = el('code', r.message); d.style.display = 'block'; line.append(d); }
+          const r = done?.rows.find(x => x.name === t.name), status = r ? r.status : 'pending';
+          const line = el('div', '', 'case');
+          line.append(el('span', status, `badge ${status}`), el('span', t.title), el('small', r ? `${r.time} s` : '–'));
+          if (r?.message) line.append(el('code', r.message));
           card.append(line);
         }
         box.append(card);

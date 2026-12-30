@@ -37,9 +37,9 @@
   function start() {
     theme = choice === 'auto' ? auto() : choice;
     fit();
-    const count = { christmas: 90, winter: 28, summer: 14 }[theme] || 0;
+    const count = { christmas: 30, winter: 28, summer: 14 }[theme] || 0;
     bits = Array.from({ length: Math.round(Math.min(count, W / 10)) }, () => make(true));
-    pile = Array.from({ length: Math.ceil(W / CELL) + 1 }, (_, i) => 16 + Math.sin(i / 7) * 5); // some snow to play with at once
+    pile = new Array(Math.ceil(W / CELL) + 1).fill(0);
     balls = []; spray = []; held = null;
     showHint();
   }
@@ -59,7 +59,7 @@
   // ---- snow physics ----
   const index = x => Math.max(0, Math.min(pile.length - 1, Math.round(x / CELL)));
   const floor = x => H - pile[index(x)];
-  const add = (x, amount) => { const i = index(x); pile[i] = Math.min(90, pile[i] + amount); };
+  const add = (x, amount) => { const i = index(x); pile[i] = Math.min(22, pile[i] + amount); };
 
   function settle() { // steep piles slide until they reach a natural slope
     for (let i = 0; i < pile.length - 1; i++) {
@@ -75,6 +75,9 @@
 
   function physics() {
     settle();
+    pile = pile.map(h => h < .3 ? h * .99 : h * .9998); // melts: half gone in about a minute
+    balls.forEach(b => { if (b !== held) b.r *= .99985; });
+    balls = balls.filter(b => b === held || b.r > 6);
     spray = spray.filter(p => {
       p.vy += .3; p.x += p.vx; p.y += p.vy; p.vx *= .99;
       if (p.y < floor(p.x)) return p.x > 0 && p.x < W;
@@ -162,7 +165,7 @@
         p.x += Math.sin(t / 60 + p.a) * .3; p.a += .004;
       }
       if (theme === 'christmas' && p.y > floor(p.x)) {
-        if (pile[index(p.x)] < 45) for (let d = -2; d <= 2; d++) add(p.x + d * CELL, (3 - Math.abs(d)) * .28);
+        if (pile[index(p.x)] < 14) for (let d = -2; d <= 2; d++) add(p.x + d * CELL, (3 - Math.abs(d)) * 1.1);
         Object.assign(p, make(false));
       }
       if (p.y < -25 || p.y > H + 20) Object.assign(p, make(false), theme === 'summer' ? { y: H } : {});
