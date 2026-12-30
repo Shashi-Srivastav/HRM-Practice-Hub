@@ -122,3 +122,15 @@ body.loading nav{box-shadow:0 3px 0 var(--brand)}
 .case small{text-align:right;color:var(--muted)}.case code{grid-column:2/-1;overflow-wrap:anywhere}
 .badge{text-align:center;text-transform:capitalize;font-size:.8rem;font-weight:700;border-radius:99px;padding:.15rem 0;background:var(--soft);color:var(--muted)}
 .badge.passed{background:#22b57326;color:#178a55}.badge.failed{background:#ef4d6726;color:#d93654}
+.login-card{max-width:26rem;margin:auto}.login-card form{max-width:none}
+.chips{margin:.75rem 0}.chip{background:var(--soft);color:var(--brand);padding:.35rem .8rem;font-size:.85rem}
+#play label{display:block;margin:.6rem 0}#play .code pre{max-height:20rem;overflow:auto}
+.task{display:flex;gap:.6rem;align-items:center;padding:.4rem 0;font-weight:500}
+.kpis-home{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:1rem;text-align:center;margin-bottom:3rem}
+#starter,#quiz{margin-bottom:3rem}
+.road{list-style:none;padding:0;max-width:44rem;margin:0 auto 3rem;counter-reset:r}
+.road li{position:relative;padding:0 0 1rem 3.5rem;counter-increment:r}
+.road li::before{content:counter(r);position:absolute;left:0;top:.8rem;width:2.4rem;height:2.4rem;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--brand),var(--brand2))}
+.road li::after{content:"";position:absolute;left:1.15rem;top:3.3rem;bottom:0;width:2px;background:var(--line)}.road li:last-child::after{display:none}
+.road a{display:grid;padding:1rem 1.25rem}.road span{color:var(--muted)}
+.faq{max-width:44rem;margin:.6rem auto;padding:1rem 1.25rem}.faq summary{cursor:pointer;font-weight:700}

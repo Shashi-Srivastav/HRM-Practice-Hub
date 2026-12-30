@@ -29,4 +29,16 @@ document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
   document.getElementById('bar').style.width = (+b.dataset.step + 1) / 6 * 100 + '%';
 });
 }</script>
+<div class="hero"><h2>Live from this app</h2></div>
+<div class="kpis-home" id="stats">{% for k, label in [('employees','employees right now'),('ui','UI test functions'),('api','API test functions'),('routes','API routes')] %}<div class="card"><h1 data-stat="{{ k }}">–</h1><p>{{ label }}</p></div>{% endfor %}</div>
+<div class="hero"><h2>What are you learning?</h2><p>Pick a tool and copy a first script.</p></div>
+<div class="card" id="starter"><div class="steps">{% for k, label in [('pw','Playwright'),('se','Selenium Python'),('java','Selenium Java'),('pm','Postman')] %}<button type="button" data-kit="{{ k }}" data-testid="kit-{{ k }}">{{ label }}</button>{% endfor %}</div>
+<div class="code"><header>starter<button type="button" class="copy">Copy</button></header><pre></pre></div></div>
+<div class="hero"><h2>Quick skill check</h2><p>Five questions. No login.</p></div>
+<div class="card" id="quiz" data-testid="quiz"><p id="q-count"></p><h2 id="q-text"></h2><div id="q-options" class="steps"></div><p id="q-note"></p><button type="button" id="q-next" hidden>Next</button></div>
+<div class="hero"><h2>Learning path</h2></div>
+<ol class="road">{% for t, d, url in [('Manual testing','Explore every screen and note expected results.','/automation/employees'),('Locators','Find controls by test ID, role and text.','/automation/forms'),('UI automation','Automate login, forms and popups.','/automation/actions'),('API testing','Send requests and write assertions.','/api-testing'),('Frameworks','Add page objects, fixtures and reports.','/quality'),('AI assistance','Draft cases, then verify them.','/ai')] %}<li><a class="card" href="{{ url }}"><b>{{ t }}</b><span>{{ d }}</span></a></li>{% endfor %}</ol>
+<div class="hero"><h2>Questions</h2></div>
+{% for q, a in [('Do I need to pay or sign up?','No. Use the demo account.'),('Which tools work with it?','Any browser automation tool, and any API client.'),('Is my data kept?','On the live site data is temporary and shared. Do not enter real information.'),('Can I break it?','Practise freely. The API lab has a reset request.')] %}<details class="card faq"><summary>{{ q }}</summary><p>{{ a }}</p></details>{% endfor %}
+<script src="/static/js/home.js?v=1"></script>
 {% endblock %}

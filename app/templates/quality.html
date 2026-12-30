@@ -1,9 +1,30 @@
 {% extends "base.html" %}{% block content %}
-<link rel="stylesheet" href="/static/css/quality.css?v=2">
+<link rel="stylesheet" href="/static/css/quality.css?v=3">
 <div id="dash">
-<header class="hero"><h1 data-testid="quality-title">Quality dashboard</h1><p>What was tested, what failed and how fast the app answers.</p><span class="pill" id="source">Loading…</span></header>
+<header class="hero"><h1 data-testid="quality-title">Quality dashboard</h1><p>The test framework: how it works, run it, see results and what is still untested.</p><span class="pill" id="source">Loading…</span></header>
+<div class="tabs noexport">{% for id, label in [('how','1. How it works'),('tests','2. Run tests'),('charts','3. Results'),('cover','4. Coverage'),('code','5. Code')] %}<button type="button" class="tab" data-view="{{ id }}" data-testid="view-{{ id }}">{{ label }}</button>{% endfor %}</div>
+<div data-pane="how">
+<h2 id="framework" data-testid="framework-title">How the data is produced</h2>
+<div class="flow">{% for t, d in [('1. Write','Tests live in automation/ and api_automation/. Shared steps go in page objects and fixtures.'),('2. Discover','Every test file and function is read from disk, so new ones appear here by themselves.'),('3. Run','Press Run on the Tests tab, or use run.ps1. pytest drives a browser or calls the API.'),('4. Report','Results feed the charts, HTML reports and history.'),('5. Cover','Screens, test IDs and API routes are compared with the test code.')] %}<div class="card"><h2>{{ t }}</h2><p>{{ d }}</p></div>{% endfor %}</div>
+<div class="card"><h2>Add a feature to the framework</h2><ol><li>Give each new control a data-testid, or add the API route.</li><li>Open Coverage: the new item shows as not covered.</li><li>Add a page object method and a test. The Tests tab lists it at once.</li><li>Run it. The item turns covered and the charts update.</li></ol></div>
+<h2>Words used here</h2>
+<div class="cards">{% for t, d in [('Median','Half of the requests were faster than this.'),('95th percentile','95 of every 100 requests were faster than this. It shows the slow ones.'),('Requests per second','How many requests finished each second.'),('Planted bug','A deliberate defect, so a test has something to catch.')] %}<div class="card"><h2>{{ t }}</h2><p>{{ d }}</p></div>{% endfor %}</div>
+<h2>Run the UI framework</h2>
+<div class="code"><pre>powershell -ExecutionPolicy Bypass -File .\automation\run.ps1
+powershell -ExecutionPolicy Bypass -File .\automation\run.ps1 bug</pre></div>
+{% if has_report %}<p><a href="/framework/report" data-testid="full-report">Open the full UI HTML report</a></p>{% endif %}
+</div>
+<div data-pane="tests" hidden>
+<div class="row noexport"><button data-run="ui" data-testid="run-ui">▶ Run all UI tests</button><button data-run="api" data-testid="run-all">▶ Run all API tests</button><span class="pill" id="run-state" data-testid="run-state">Ready</span></div>
+{% if not request.session.user %}<p><a href="/login">Log in</a> to run tests.</p>{% endif %}
+<div class="row chips"><button type="button" class="chip" data-filter="">All</button><button type="button" class="chip" data-filter="ui">UI</button><button type="button" class="chip" data-filter="api">API</button><input id="find" placeholder="Search tests" data-testid="test-search"></div>
+<div class="suites" id="studio" data-testid="studio"></div>
+</div>
+<div data-pane="charts" hidden>
 <div class="actions noexport"><button id="dl-html" data-testid="download-html">HTML report</button><a class="button" href="/quality/report.csv" data-testid="download-csv">CSV</a><a class="button" href="/quality/report.json" data-testid="download-json">JSON</a><button onclick="print()" data-testid="print">PDF / Print</button></div>
 <div class="kpis" id="kpis"></div>
+{% macro live(id, title, x) %}<div class="panel"><h2>{{ title }}</h2><div class="axes"><span><b>X axis:</b> {{ x }}</span><span><b>Y axis:</b> records in the app now</span></div><div id="{{ id }}"></div></div>{% endmacro %}
+<div class="pair">{{ live("live-dept", "Employees by department, live", "department") }}{{ live("live-leave", "Leave by status, live", "status") }}</div>
 {% macro panel(id, title, what, x, y) %}
 <div class="panel"><h2>{{ title }}</h2><p>{{ what }}</p>
 <div class="axes"><span><b>X axis:</b> {{ x }}</span><span><b>Y axis:</b> {{ y }}</span></div>
@@ -23,22 +44,13 @@
 <ol id="slow-names"></ol>
 </div>
 
-<h2 id="framework" data-testid="framework-title">How the data is produced</h2>
-{% from "_story.html" import story %}
-<div class="stories">
-{{ story('UI', 'Playwright drives the browser', 'Python and pytest with the Page Object Model. The run writes a JUnit XML file that feeds charts 1 and 7.', ['conftest.py starts the app and logs in once', 'Page objects click and type', 'Failures save a screenshot and trace'], ['run.ps1', 'pytest → browser', 'reports/junit.xml']) }}
-{{ story('API', 'pytest calls the REST API', 'Press Run tests on the API page. Each run adds one entry to the history behind charts 2 and 3.', ['Uses a Bearer token', 'Creates and deletes its own data', 'Writes an HTML report per section'], ['API page: ▶ Run', 'pytest + requests', 'history.json']) }}
-{{ story('Load', 'Threads act as users', 'The server times every request and keeps the last 20 runs for chart 6.', ['Fixed, read only address', 'At most 20 users and 200 requests', 'Local computer only'], ['5 users', '50 requests', 'median and p95']) }}
 </div>
-<h2>Words used here</h2>
-<div class="cards">{% for t, d in [('Median','Half of the requests were faster than this.'),('95th percentile','95 of every 100 requests were faster than this. It shows the slow ones.'),('Requests per second','How many requests finished each second.'),('Planted bug','A deliberate defect, so a test has something to catch.')] %}<div class="card"><h2>{{ t }}</h2><p>{{ d }}</p></div>{% endfor %}</div>
-<h2>Run the UI framework</h2>
-<div class="code"><pre>powershell -ExecutionPolicy Bypass -File .\automation\run.ps1
-powershell -ExecutionPolicy Bypass -File .\automation\run.ps1 bug</pre></div>
-{% if has_report %}<p><a href="/framework/report" data-testid="full-report">Open the full UI HTML report</a></p>{% endif %}
-<h2>Every UI test</h2>
+<div data-pane="cover" hidden><p>Built from the code on every refresh. Green means a test or the Postman collection mentions the test ID or route. A control that a test finds by its text shows as not covered, and green does not prove the check is thorough.</p><div id="cover" data-testid="coverage"></div></div>
+<div data-pane="code" hidden><h2>Every UI test</h2>
 <div class="scroll" style="max-height:24rem;overflow:auto"><table data-testid="results"><tr><th>Test</th><th>Area</th><th>Seconds</th><th>Result</th></tr>{% for r in results %}<tr><td>{{ r.name }}</td><td>{{ r.file }}</td><td>{{ r.time }}</td><td class="{{ r.status }}">{{ r.status }}</td></tr>{% endfor %}</table></div>
 <h2>Framework code</h2>
 {% for f in files %}<details class="panel"><summary><code>{{ f.path }}</code></summary><div class="code"><pre style="max-height:22rem;overflow:auto">{{ f.text }}</pre></div></details>{% endfor %}
-<script src="/static/js/quality.js?v=2"></script>
+</div>
+</div>
+<script src="/static/js/quality.js?v=3"></script>
 {% endblock %}

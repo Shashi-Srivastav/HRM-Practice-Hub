@@ -1,6 +1,0 @@
-{% macro story(tag, title, text, points, art) %}
-<div class="story">
-  <div class="scene" aria-hidden="true"><div class="screen"><div class="dots"><i></i><i></i><i></i></div>{% for line in art %}<div class="line">{{ line }}</div>{% endfor %}</div></div>
-  <div><span class="pill">{{ tag }}</span><h2>{{ title }}</h2><p>{{ text }}</p><ul>{% for p in points %}<li>{{ p }}</li>{% endfor %}</ul></div>
-</div>
-{% endmacro %}

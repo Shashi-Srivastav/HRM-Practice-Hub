@@ -1,5 +1,8 @@
 # Changelog
 
+## v21
+Postman practice API with posts and a request console; test framework moved to the Dashboard with coverage; richer home page; test timing fix.
+
 ## v19
 Documentation updated.
 

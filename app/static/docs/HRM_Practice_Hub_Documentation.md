@@ -15,9 +15,9 @@ A small HR web app built to be tested. It combines an application, a UI automati
 | Area | Features |
 |---|---|
 | UI Automation | Employees (add, edit, delete, search, sort, custom department, sample data), leave (request, approve, reject, sample data), form controls, clicks and alerts, advanced widgets, 8 planted bugs |
-| API Automation | Live sections from the app data, run buttons, per-section HTML reports, Postman practice lab with its own database and buggy endpoints |
+| API Automation | Postman practice API: employees and posts, a try-it console, challenges, buggy endpoints, its own database |
 | AI Automation | Test case generator, failure analyzer, calls-left ring, 24-hour usage chart, guide |
-| Dashboard | Seven labelled charts, load test, HTML, CSV, JSON and print downloads, framework explanation, test list and code |
+| Dashboard | The test framework: how it works, run UI and API tests, labelled charts, load test, downloads, coverage and code |
 | Experience | Navigation without full reloads, persistent login, light and dark mode, Christmas snow physics, winter crystals, summer sun, hover tilt |
 
 ## 3. Pages
@@ -26,12 +26,12 @@ A small HR web app built to be tested. It combines an application, a UI automati
 |---|---|---|
 | Home | `/` | no |
 | UI Automation | `/automation/employees`, `leave`, `forms`, `actions`, `widgets`, `bugs` | yes |
-| API Automation | `/api-testing` | page no, running tests yes |
-| AI Automation (not in the header; open from Home or the footer) | `/ai` | yes |
+| API Automation | `/api-testing` | no |
+| AI Automation | `/ai` | yes |
 | Dashboard | `/quality` (`/framework` redirects here) | view no, load test yes |
 | Docs | `/documentation` | no |
 
-Home has alternating picture and text sections, a six-step journey and four challenges. The snow tip shows on Home only, for 6 seconds, and stays closed for the tab after you close it. `/future` redirects home.
+Home has picture and text sections, live counts, a six-step journey, challenges, starter scripts, a quiz, a learning path and questions. Each UI screen has a practice checklist. The snow tip shows on Home only, for 6 seconds, and stays closed for the tab after you close it. `/future` redirects home.
 
 ## 4. Architecture
 
@@ -68,7 +68,7 @@ HRM API (used by the API framework). Get a token with `POST /api/auth/login` and
 | GET, POST | `/api/leave` | 200, 201 |
 | PATCH | `/api/leave/{id}` | 200 |
 
-Practice lab base: `/api/lab`. Token: `POST /token` with `lab` / `lab123`, or header `X-API-Key: lab-key-123`. CRUD on `/employees`, plus `POST /reset`. Deliberately broken endpoints are under `/api/lab/buggy`. Interactive docs are at `/docs`.
+Practice lab base: `/api/lab`. Token: `POST /token` with `lab` / `lab123`, or header `X-API-Key: lab-key-123`. CRUD on `/employees` and `/posts`, plus `POST /reset`. Deliberately broken endpoints are under `/api/lab/buggy`. Interactive docs are at `/docs`.
 
 ## 7. Automation frameworks
 
@@ -77,10 +77,10 @@ Practice lab base: `/api/lab`. Token: `POST /token` with `lab` / `lab123`, or he
 | Folder | `automation/` | `api_automation/` |
 | Tools | pytest, Playwright, Page Object Model | pytest, requests |
 | Tests | 30 (22 functional, 8 planted bugs) | 16 (13 functional, 3 planted bugs) |
-| Run | `.\automation\run.ps1` | Run button, or `.\api_automation\run.ps1` with the app running |
+| Run | Dashboard, or `.\automation\run.ps1` | Dashboard, or `.\api_automation\run.ps1` with the app running |
 | Output | HTML, JUnit, screenshots, traces, `defects.md` | HTML and JUnit per section, run history |
 
-Planted bug tests are meant to fail. UI tests also run in GitHub Actions. To add an API feature, add its route and `api_automation/tests/test_<name>.py`; the section appears automatically.
+Planted bug tests are meant to fail. UI tests also run in GitHub Actions. To add an API feature, add its route and `api_automation/tests/test_<name>.py`; it appears on the Dashboard automatically. Coverage lists screens, test IDs and API routes and marks those no test mentions.
 
 ## 8. Dashboard
 
@@ -166,7 +166,6 @@ reports/
 __pycache__/
 .secret_key
 reports/
-automation/
 ~~~~
 
 ### FILE: api_automation/conftest.py
@@ -619,65 +618,84 @@ def ai_run(request: Request, tool: str = Form(""), text: str = Form(""), csrf: s
 ### FILE: app/routers/api_runner.py
 
 ~~~~
-"""Runs the API framework from the web page. Only known test files can be run."""
+"""Runs the UI and API test files from the Dashboard. Only files in the tests folders can run."""
 import ast, json, os, secrets, subprocess, sys, threading, time
 from pathlib import Path
 from xml.etree import ElementTree
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import FileResponse
-from sqlalchemy.orm import Session
 
-from ..database import get_db
-from ..models import Employee, LeaveRequest
-
-router = APIRouter(prefix="/api-testing", include_in_schema=False)
-ROOT = Path("api_automation")
-REPORTS = ROOT / "reports"
+router = APIRouter(prefix="/quality/tests", include_in_schema=False)
+SUITES = {"ui": Path("automation"), "api": Path("api_automation")}
+REPORTS = SUITES["api"] / "reports"
 HISTORY = REPORTS / "history.json"
 lock = threading.Lock()
 state = {"running": None, "results": {}, "error": ""}
 
 
 def catalog():
-    """Every tests/test_*.py file is a section; docstrings are the scenarios."""
-    found = {}
-    for file in sorted(ROOT.glob("tests/test_*.py")):
-        tree = ast.parse(file.read_text(encoding="utf-8"))
-        found[file.stem[5:]] = [{"name": n.name, "title": ast.get_docstring(n) or n.name}
-                                for n in tree.body if isinstance(n, ast.FunctionDef) and n.name.startswith("test_")]
+    """Every tests/test_*.py file is a section, read fresh so new tests show up at once."""
+    found = []
+    for suite, root in SUITES.items():
+        for file in sorted(root.glob("tests/test_*.py")):
+            try:
+                tree = ast.parse(file.read_text(encoding="utf-8"))
+            except SyntaxError:
+                continue
+            tests = [{"name": n.name, "title": ast.get_docstring(n) or n.name[5:].replace("_", " ")}
+                     for n in tree.body if isinstance(n, ast.FunctionDef) and n.name.startswith("test_")]
+            found.append({"id": f"{suite}:{file.stem[5:]}", "suite": suite, "name": file.stem[5:], "tests": tests})
     return found
+
+
+def python_for(root: Path) -> str:
+    for path in (root / ".venv" / "Scripts" / "python.exe", root / ".venv" / "bin" / "python"):
+        if path.exists():
+            return str(path.resolve())
+    return sys.executable
+
+
+def parse(xml: Path):
+    rows = []
+    for case in ElementTree.parse(xml).iter("testcase"):
+        bad = case.find("failure")
+        bad = case.find("error") if bad is None else bad
+        rows.append({"name": case.get("name"), "time": round(float(case.get("time", 0)), 2),
+                     "message": "" if bad is None else (bad.get("message") or "")[:300],
+                     "status": "passed" if bad is None else "failed"})
+    return rows
 
 
 def execute(sections, base_url):
     try:
-        for name in sections:
-            state["running"] = name
-            REPORTS.mkdir(exist_ok=True)
-            xml = REPORTS / f"{name}.xml"
+        for item in sections:
+            suite, name = item["suite"], item["name"]
+            root = SUITES[suite]
+            out = root / "reports"
+            out.mkdir(exist_ok=True)
+            xml = out / f"{name}.xml"
             xml.unlink(missing_ok=True)
+            state["running"] = item["id"]
             done = subprocess.run(
-                [sys.executable, "-m", "pytest", "-c", str(ROOT / "pytest.ini"), "--rootdir", str(ROOT),
-                 str(ROOT / "tests" / f"test_{name}.py"), "-q", "-p", "no:cacheprovider",
-                 f"--junitxml={xml}", f"--html={REPORTS / (name + '.html')}", "--self-contained-html"],
-                env={**os.environ, "BASE_URL": base_url}, capture_output=True, text=True, timeout=120)
+                [python_for(root), "-m", "pytest", "-c", str(root / "pytest.ini"), "--rootdir", str(root),
+                 str(root / "tests" / f"test_{name}.py"), "-q", "-p", "no:cacheprovider",
+                 f"--junitxml={xml}", f"--html={out / (name + '.html')}", "--self-contained-html"],
+                env={**os.environ, "BASE_URL": base_url}, capture_output=True, text=True, timeout=240)
             if not xml.exists():
-                state["error"] = (done.stdout + done.stderr)[-600:]
+                hint = "UI tests need Playwright: run automation\\run.ps1 once. " if suite == "ui" else ""
+                state["error"] = hint + (done.stdout + done.stderr)[-300:]
                 continue
-            rows = []
-            for case in ElementTree.parse(xml).iter("testcase"):
-                bad = case.find("failure")
-                bad = case.find("error") if bad is None else bad
-                rows.append({"name": case.get("name"), "time": round(float(case.get("time", 0)), 2),
-                             "message": "" if bad is None else (bad.get("message") or "")[:300],
-                             "status": "passed" if bad is None else "failed"})
-            state["results"][name] = {"rows": rows, "at": time.strftime("%H:%M:%S")}
+            rows = parse(xml)
+            state["results"][item["id"]] = {"rows": rows, "at": time.strftime("%H:%M:%S")}
             past = json.loads(HISTORY.read_text()) if HISTORY.exists() else []
             passed = sum(r["status"] == "passed" for r in rows)
-            past.append({"at": time.strftime("%d %b %H:%M"), "section": name, "passed": passed, "failed": len(rows) - passed})
+            past.append({"at": time.strftime("%d %b %H:%M"), "suite": suite, "section": name,
+                         "passed": passed, "failed": len(rows) - passed})
+            REPORTS.mkdir(exist_ok=True)
             HISTORY.write_text(json.dumps(past[-200:]))
     except Exception as error:
-        state["error"] = str(error)[:600]
+        state["error"] = str(error)[:400]
     finally:
         state["running"] = None
         lock.release()
@@ -688,37 +706,29 @@ def signed_in(request: Request):
         raise HTTPException(401, "Log in first")
 
 
-@router.get("/status", dependencies=[Depends(signed_in)])
-def status(request: Request, db: Session = Depends(get_db)):
-    people = db.query(Employee).all()
-    names = {e.id: f"{e.first_name} {e.last_name}" for e in people}
-    return {**state, "catalog": catalog(), "csrf": request.session.setdefault("csrf", secrets.token_hex(16)),
-            "data": {"employees": [f"#{e.id} {names[e.id]} · {e.department}" for e in people],
-                     "leave": [f"#{x.id} {names.get(x.employee_id)} · {x.status}" for x in db.query(LeaveRequest)]}}
-
-
-@router.post("/run/{section}", dependencies=[Depends(signed_in)], status_code=202)
-def run(section: str, request: Request, x_csrf: str = Header("")):
+@router.post("/run/{target}", status_code=202)
+def run(target: str, request: Request, x_csrf: str = Header("")):
+    signed_in(request)
     if os.getenv("VERCEL"):
-        raise HTTPException(503, "Running tests is available on your computer only")
+        raise HTTPException(503, "Running tests works on your computer only")
     if not x_csrf or x_csrf != request.session.get("csrf"):
         raise HTTPException(403, "Refresh the page")
-    known = list(catalog())
-    if section != "all" and section not in known:
-        raise HTTPException(404, "Unknown section")
+    chosen = [s for s in catalog() if target in (s["id"], s["suite"])]
+    if not chosen:
+        raise HTTPException(404, "Unknown test section")
     if not lock.acquire(blocking=False):
         raise HTTPException(409, "A run is already in progress")
-    state["error"] = ""
-    state["running"] = section
-    threading.Thread(target=execute, args=(known if section == "all" else [section], str(request.base_url).rstrip("/")),
-                     daemon=True).start()
-    return {"started": section}
+    state.update(error="", running=target)
+    threading.Thread(target=execute, args=(chosen, str(request.base_url).rstrip("/")), daemon=True).start()
+    return {"started": target}
 
 
-@router.get("/report/{section}", dependencies=[Depends(signed_in)])
-def report(section: str):
-    path = REPORTS / f"{section}.html"
-    if section not in catalog() or not path.exists():
+@router.get("/report/{suite}/{name}")
+def report(suite: str, name: str, request: Request):
+    signed_in(request)
+    known = {s["id"] for s in catalog()}
+    path = SUITES.get(suite, REPORTS) / "reports" / f"{name}.html"
+    if f"{suite}:{name}" not in known or not path.exists():
         raise HTTPException(404, "Run this section first")
     return FileResponse(path)
 ~~~~
@@ -760,6 +770,51 @@ def login(body: Login, db: Session = Depends(get_db)):
 @router.post("/logout", status_code=204)
 def logout(token: str = Depends(require_token)):
     tokens.pop(token, None)
+~~~~
+
+### FILE: app/routers/coverage.py
+
+~~~~
+"""Finds screens, controls and API routes, then checks whether any test mentions them."""
+import re
+from collections import Counter
+from pathlib import Path
+
+
+def read(*patterns):
+    return "\n".join(f.read_text(encoding="utf-8") for p in patterns for f in sorted(Path().glob(p)))
+
+
+def ui_features():
+    html = Path("app/templates/hub.html").read_text(encoding="utf-8")
+    tests = read("automation/pages/*.py", "automation/tests/*.py")
+    parts = re.split(r'{% (?:if|elif) section == "(\w+)" %}|{% (else) %}\n<h2>', html)
+    screens = []
+    for i in range(1, len(parts), 3):
+        name = parts[i] or "widgets"
+        ids = sorted({m.split("{")[0] for m in re.findall(r'data-testid="([^"]+)"', parts[i + 2])})
+        items = []
+        for test_id in filter(None, ids):
+            prefix = test_id[:test_id.rfind("-") + 1]
+            used = test_id in tests or bool(prefix) and f"{prefix}{{" in tests
+            items.append({"name": test_id + ("…" if test_id.endswith("-") else ""), "covered": bool(used)})
+        screens.append({"name": name, "items": items})
+    return screens
+
+
+def api_routes(app):
+    source = read("api_automation/conftest.py", "api_automation/tests/*.py", "app/static/postman/*.json")
+    source = re.sub(r"\{\{\w+\}\}|\{[^{}\n]*\['id'\][^{}\n]*\}|\{key\}|(?<=/)\d+", "*", source)
+    routes = []
+    for path, methods in app.openapi()["paths"].items():
+        wanted = re.escape(re.sub(r"\{\w+\}", "*", path)) + r"""(?=["'?\\\s])"""
+        routes.append({"name": f"{', '.join(m.upper() for m in methods)} {path}",
+                       "covered": bool(re.search(wanted, source))})
+    return routes
+
+
+def live(people, leaves):
+    return {"departments": Counter(e.department for e in people), "leave": Counter(x.status for x in leaves)}
 ~~~~
 
 ### FILE: app/routers/hrm_api.py
@@ -921,12 +976,25 @@ class Staff(Base):
     salary: Mapped[int]
 
 
+class Post(Base):
+    __tablename__ = "posts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int]
+    title: Mapped[str]
+    body: Mapped[str]
+
+
+POSTS = [(1, "Release notes", "Version one is ready."), (1, "Test plan", "Smoke tests first."),
+         (2, "Welcome", "Hello from IT."), (4, "Bug found", "The total is wrong.")]
+
+
 def reset_data():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     with Session(engine) as db:
         db.add_all(Staff(first_name=f, last_name=l, department=d, salary=s,
                          email=f"{f.lower()}@lab.test") for f, l, d, s in SEED)
+        db.add_all(Post(employee_id=e, title=t, body=b) for e, t, b in POSTS)
         db.commit()
 
 
@@ -940,6 +1008,19 @@ if empty:
 def db_session():
     with Session(engine) as db:
         yield db
+
+
+class PostIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    employee_id: int = Field(ge=1)
+    title: str = Field(min_length=1, max_length=80)
+    body: str = Field(min_length=1, max_length=500)
+
+
+class PostPatch(PostIn):
+    employee_id: int = Field(None, ge=1)
+    title: str = Field(None, min_length=1, max_length=80)
+    body: str = Field(None, min_length=1, max_length=500)
 
 
 class EmployeeIn(BaseModel):
@@ -1058,6 +1139,62 @@ def delete(item: Staff = Depends(find), db: Session = Depends(db_session)):
 def reset():
     reset_data()
     return {"message": "Data reset", "count": len(SEED)}
+
+
+def find_post(post_id: int, db: Session = Depends(db_session)) -> Post:
+    item = db.get(Post, post_id)
+    if not item:
+        raise HTTPException(404, "Post not found")
+    return item
+
+
+def save_post(db: Session, item: Post, data: dict):
+    if "employee_id" in data and not db.get(Staff, data["employee_id"]):
+        raise HTTPException(422, "No employee with that employee_id")
+    for key, value in data.items():
+        setattr(item, key, value)
+    item = db.merge(item)
+    db.commit()
+    return {c.name: getattr(item, c.name) for c in Post.__table__.columns}
+
+
+@api.get("/posts")
+def list_posts(employee_id: int | None = None, search: str = "", db: Session = Depends(db_session)):
+    q = select(Post)
+    if employee_id:
+        q = q.where(Post.employee_id == employee_id)
+    if search:
+        q = q.where(Post.title.icontains(search))
+    return [{c.name: getattr(p, c.name) for c in Post.__table__.columns} for p in db.scalars(q)]
+
+
+@api.get("/posts/{post_id}")
+def get_post(item: Post = Depends(find_post)):
+    return {c.name: getattr(item, c.name) for c in Post.__table__.columns}
+
+
+@api.post("/posts", status_code=201, dependencies=[Depends(auth)])
+def create_post(body: PostIn, db: Session = Depends(db_session)):
+    return save_post(db, Post(), body.model_dump())
+
+
+@api.put("/posts/{post_id}", dependencies=[Depends(auth)])
+def replace_post(body: PostIn, item: Post = Depends(find_post), db: Session = Depends(db_session)):
+    return save_post(db, item, body.model_dump())
+
+
+@api.patch("/posts/{post_id}", dependencies=[Depends(auth)])
+def update_post(body: PostPatch, item: Post = Depends(find_post), db: Session = Depends(db_session)):
+    data = body.model_dump(exclude_unset=True)
+    if not data:
+        raise HTTPException(400, "Nothing to update")
+    return save_post(db, item, data)
+
+
+@api.delete("/posts/{post_id}", status_code=204, dependencies=[Depends(auth)])
+def delete_post(item: Post = Depends(find_post), db: Session = Depends(db_session)):
+    db.delete(db.merge(item))
+    db.commit()
 
 
 # ---- Deliberate API defects. Do not fix: tests are meant to fail here. ----
@@ -1343,11 +1480,15 @@ import csv, io, json, os, secrets, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from . import api_runner
+from sqlalchemy.orm import Session
+
+from ..database import get_db
+from ..models import Employee, LeaveRequest
+from . import api_runner, coverage
 from .pages import framework_data, page, read_results
 
 router = APIRouter(prefix="/quality", include_in_schema=False)
@@ -1380,10 +1521,24 @@ def collect():
         history, result = saved.get("history", []), saved.get("load", load)
         runs = saved.get("load_runs", [])
         source = f"Recorded sample run, {saved.get('date', 'no date')}. Run tests locally for live data."
+    return {"history": history[-40:], "load": {**result, "running": load["running"]}, "load_runs": runs[-10:],
+            "ui": ui_results(), "source": source, "running": api_runner.state["running"]}
+
+
+def ui_results():
+    """Newest result per UI file: dashboard runs, else run.ps1, else the saved snapshot."""
+    base = read_json("app/framework.json", {}).get("results", [])
     junit = Path("automation/reports/junit.xml")
-    ui = read_results(junit) if junit.exists() else read_json("app/framework.json", {}).get("results", [])
-    return {"load_runs": runs[-10:], "history": history[-40:], "load": {**result, "running": load["running"]}, "ui": ui,
-            "source": source, "running": api_runner.state["running"]}
+    if junit.exists():
+        base = read_results(junit)
+    files = {r["file"]: [] for r in base}
+    for r in base:
+        files[r["file"]].append(r)
+    for xml in sorted(Path("automation/reports").glob("*.xml")):
+        if xml.name != "junit.xml" and (not junit.exists() or xml.stat().st_mtime >= junit.stat().st_mtime):
+            name = f"test_{xml.stem}"
+            files[name] = [{**r, "file": name, "planted": "planted" in name} for r in api_runner.parse(xml)]
+    return [r for rows in files.values() for r in rows]
 
 
 def run_load(url, users, total):
@@ -1422,9 +1577,12 @@ def dashboard(request: Request):
 
 
 @router.get("/data")
-def data(request: Request):
+def data(request: Request, db: Session = Depends(get_db)):
+    people, leaves = db.query(Employee).all(), db.query(LeaveRequest).all()
     token = request.session.setdefault("csrf", secrets.token_hex(16)) if "user" in request.session else ""
-    return {**collect(), "csrf": token}
+    return {**collect(), "csrf": token, "catalog": api_runner.catalog(), "results": api_runner.state["results"],
+            "error": api_runner.state["error"], "live": coverage.live(people, leaves),
+            "coverage": {"ui": coverage.ui_features(), "api": coverage.api_routes(request.app)}}
 
 
 @router.post("/load", status_code=202)
@@ -1600,6 +1758,27 @@ nav a{font-size:.84rem;padding:.3rem .55rem}
 body.loading{cursor:progress}
 body.loading nav{box-shadow:0 3px 0 var(--brand)}
 [data-season=christmas] body{touch-action:pan-y;user-select:auto}
+.suites{display:grid;gap:1rem;margin:1.25rem 0}
+.suite{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1.25rem 1.5rem;box-shadow:var(--shadow)}
+.suite-head{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;margin-bottom:.75rem}
+.suite-head>div{margin-right:auto}.suite-head h3{margin:0;text-transform:capitalize;font-size:1.15rem}.suite-head small{color:var(--muted)}
+.suite details{margin-bottom:.5rem}.suite summary{cursor:pointer;color:var(--brand);font-weight:600}
+.case{display:grid;grid-template-columns:5.5rem minmax(0,1fr) 4rem;gap:.25rem 1rem;align-items:center;padding:.65rem 0;border-top:1px solid var(--line)}
+.case small{text-align:right;color:var(--muted)}.case code{grid-column:2/-1;overflow-wrap:anywhere}
+.badge{text-align:center;text-transform:capitalize;font-size:.8rem;font-weight:700;border-radius:99px;padding:.15rem 0;background:var(--soft);color:var(--muted)}
+.badge.passed{background:#22b57326;color:#178a55}.badge.failed{background:#ef4d6726;color:#d93654}
+.login-card{max-width:26rem;margin:auto}.login-card form{max-width:none}
+.chips{margin:.75rem 0}.chip{background:var(--soft);color:var(--brand);padding:.35rem .8rem;font-size:.85rem}
+#play label{display:block;margin:.6rem 0}#play .code pre{max-height:20rem;overflow:auto}
+.task{display:flex;gap:.6rem;align-items:center;padding:.4rem 0;font-weight:500}
+.kpis-home{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:1rem;text-align:center;margin-bottom:3rem}
+#starter,#quiz{margin-bottom:3rem}
+.road{list-style:none;padding:0;max-width:44rem;margin:0 auto 3rem;counter-reset:r}
+.road li{position:relative;padding:0 0 1rem 3.5rem;counter-increment:r}
+.road li::before{content:counter(r);position:absolute;left:0;top:.8rem;width:2.4rem;height:2.4rem;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--brand),var(--brand2))}
+.road li::after{content:"";position:absolute;left:1.15rem;top:3.3rem;bottom:0;width:2px;background:var(--line)}.road li:last-child::after{display:none}
+.road a{display:grid;padding:1rem 1.25rem}.road span{color:var(--muted)}
+.faq{max-width:44rem;margin:.6rem auto;padding:1rem 1.25rem}.faq summary{cursor:pointer;font-weight:700}
 ~~~~
 
 ### FILE: app/static/css/hub.css
@@ -1631,6 +1810,17 @@ td.passed{color:#178a55;font-weight:700}td.failed{color:#d93654;font-weight:700}
 .row label input{width:6rem;display:inline-block;margin-left:.4rem}
 @media(max-width:46rem){.actions,.kpis{grid-template-columns:1fr 1fr}}
 @media print{nav,footer,.noexport,canvas{display:none!important}.panel{break-inside:avoid;box-shadow:none}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+.tabs{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin:0 0 1.5rem}
+[data-pane][hidden]{display:none}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+details.suite summary{display:flex;gap:.8rem;align-items:center;cursor:pointer;text-transform:capitalize}
+details.suite summary small{margin-left:auto;color:var(--muted);text-transform:none}details.suite summary .badge{padding:.15rem .6rem}
+details.suite .row{margin:.75rem 0}
+.tags{display:flex;flex-wrap:wrap;gap:.4rem}
+.tag{font:600 .78rem "JetBrains Mono",monospace;border-radius:8px;padding:.25rem .6rem;overflow-wrap:anywhere}
+.tag.yes{background:#22b57322;color:#178a55}.tag.no{background:#ef4d6722;color:#d93654}
+@media(max-width:46rem){.pair{grid-template-columns:1fr}}
+@media print{.tabs{display:none}}
 ~~~~
 
 ### FILE: app/static/css/style.css
@@ -1669,6 +1859,69 @@ code{background:var(--soft);padding:.1rem .35rem;border-radius:5px}
 table{width:100%;border-collapse:collapse;background:var(--card)}
 th,td{text-align:left;padding:.75rem;border-bottom:1px solid var(--line)}
 tbody tr:hover{background:var(--soft)}
+~~~~
+
+### FILE: app/static/js/home.js
+
+~~~~
+{
+  const $ = id => document.getElementById(id);
+  const starter = $('starter'), quiz = $('quiz'), site = location.origin;
+  const kits = {
+    pw: `from playwright.sync_api import sync_playwright, expect\n\nwith sync_playwright() as p:\n    page = p.chromium.launch(headless=False).new_page()\n    page.goto("${site}/login")\n    page.get_by_test_id("login-username").fill("admin")\n    page.get_by_test_id("login-password").fill("admin123")\n    page.get_by_test_id("login-submit").click()\n    expect(page.get_by_test_id("page-title")).to_have_text("Employees")`,
+    se: `from selenium import webdriver\nfrom selenium.webdriver.common.by import By\nfrom selenium.webdriver.support.ui import WebDriverWait\n\ndriver = webdriver.Chrome()\ndriver.get("${site}/login")\nfor test_id, value in [("login-username", "admin"), ("login-password", "admin123")]:\n    driver.find_element(By.CSS_SELECTOR, f"[data-testid={test_id}]").send_keys(value)\ndriver.find_element(By.CSS_SELECTOR, "[data-testid=login-submit]").click()\nWebDriverWait(driver, 10).until(lambda d: "Employees" in d.page_source)\ndriver.quit()`,
+    java: `WebDriver driver = new ChromeDriver();\ndriver.get("${site}/login");\ndriver.findElement(By.cssSelector("[data-testid=login-username]")).sendKeys("admin");\ndriver.findElement(By.cssSelector("[data-testid=login-password]")).sendKeys("admin123");\ndriver.findElement(By.cssSelector("[data-testid=login-submit]")).click();\nnew WebDriverWait(driver, Duration.ofSeconds(10))\n    .until(ExpectedConditions.urlContains("/automation"));\ndriver.quit();`,
+    pm: `GET ${site}/api/lab/employees\n\n// Scripts > Post-response\npm.test("Status is 200", () => pm.response.to.have.status(200));\npm.test("Has data", () => pm.expect(pm.response.json().data).to.be.an("array"));`
+  };
+  const pick = key => {
+    starter.querySelector('pre').textContent = kits[key];
+    starter.querySelectorAll('[data-kit]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kit === key));
+  };
+  starter.addEventListener('click', e => {
+    if (e.target.dataset.kit) pick(e.target.dataset.kit);
+    if (e.target.classList.contains('copy')) navigator.clipboard.writeText(starter.querySelector('pre').textContent).then(() => e.target.textContent = 'Copied');
+  });
+  pick('pw');
+
+  const questions = [ // [question, options, correct index, reason]
+    ['Which status code means a record was created?', ['200', '201', '204'], 1, '201 Created.'],
+    ['What is the best way to wait for a button?', ['A fixed sleep', 'An expectation that waits', 'Reload until it shows'], 1, 'It waits only as long as needed.'],
+    ['Which request changes only one field?', ['PUT', 'PATCH', 'GET'], 1, 'PATCH sends just what changes.'],
+    ['What does a page object hold?', ['Screen actions', 'Test results', 'Passwords'], 0, 'Actions live there, checks stay in tests.'],
+    ['No token is sent to a protected API. Expect?', ['404', '500', '401'], 2, '401 Unauthorized.']];
+  let n = 0, score = 0;
+  const ask = () => {
+    const [text, options] = questions[n];
+    $('q-count').textContent = `Question ${n + 1} of ${questions.length}`;
+    $('q-text').textContent = text;
+    $('q-note').textContent = '';
+    $('q-next').hidden = true;
+    $('q-options').replaceChildren(...options.map((o, i) => Object.assign(document.createElement('button'), { type: 'button', textContent: o, onclick: () => answer(i) })));
+  };
+  const answer = i => {
+    const [, , right, why] = questions[n];
+    if (i === right) score++;
+    [...$('q-options').children].forEach((b, k) => { b.disabled = true; if (k === right) b.setAttribute('aria-pressed', 'true'); });
+    $('q-note').textContent = `${i === right ? 'Correct.' : 'Not quite.'} ${why}`;
+    $('q-next').hidden = false;
+    $('q-next').textContent = n === questions.length - 1 ? 'See score' : 'Next';
+  };
+  $('q-next').onclick = () => {
+    if (++n < questions.length) return ask();
+    if (n > questions.length) { n = score = 0; return ask(); }
+    $('q-text').textContent = `You scored ${score} of ${questions.length}`;
+    $('q-count').textContent = $('q-note').textContent = '';
+    $('q-options').replaceChildren();
+    $('q-next').textContent = 'Try again';
+  };
+  ask();
+
+  fetch('/quality/data').then(r => r.json()).then(d => {
+    const tests = suite => d.catalog.filter(s => s.suite === suite).reduce((n, s) => n + s.tests.length, 0);
+    const values = { employees: Object.values(d.live.departments).reduce((a, b) => a + b, 0), ui: tests('ui'), api: tests('api'), routes: d.coverage.api.length };
+    document.querySelectorAll('[data-stat]').forEach(el => el.textContent = values[el.dataset.stat]);
+  }).catch(() => {});
+}
 ~~~~
 
 ### FILE: app/static/js/hub.js
@@ -1730,6 +1983,26 @@ on('b-save', 'click', () => $('b-saved').textContent = 'Error: not saved');
 }
 ~~~~
 
+### FILE: app/static/js/mission.js
+
+~~~~
+{
+  const box = document.getElementById('mission');
+  const key = `tasks-${box.dataset.section}`;
+  const boxes = [...box.querySelectorAll('[data-task]')];
+  let done = [];
+  try { done = JSON.parse(localStorage.getItem(key)) || []; } catch {}
+  const update = () => {
+    const count = boxes.filter(b => b.checked).length;
+    box.querySelector('.progress i').style.width = `${count / boxes.length * 100}%`;
+    box.querySelector('.progress + p').textContent = count === boxes.length ? 'All tasks done for this screen.' : `${count} of ${boxes.length} done`;
+    try { localStorage.setItem(key, JSON.stringify(boxes.filter(b => b.checked).map(b => b.dataset.task))); } catch {}
+  };
+  boxes.forEach(b => { b.checked = done.includes(b.dataset.task); b.onchange = update; });
+  update();
+}
+~~~~
+
 ### FILE: app/static/js/motion.js
 
 ~~~~
@@ -1751,6 +2024,41 @@ if (!navigator.webdriver && !matchMedia('(prefers-reduced-motion: reduce)').matc
 }
 motion();
 addEventListener('page:load', motion);
+~~~~
+
+### FILE: app/static/js/playground.js
+
+~~~~
+{
+  const $ = id => document.getElementById(id);
+  $('play').addEventListener('click', async e => {
+    const chip = e.target.closest('.chip');
+    if (chip) {
+      $('p-method').value = chip.dataset.m;
+      $('p-path').value = chip.dataset.path;
+      $('p-body').value = chip.dataset.body;
+      return;
+    }
+    if (e.target.id !== 'p-send') return;
+    const method = $('p-method').value, path = $('p-path').value.trim();
+    if (!path.startsWith('/api/lab/')) return $('p-status').textContent = 'The path must start with /api/lab/';
+    const headers = {};
+    if ($('p-auth').checked) headers['X-API-Key'] = 'lab-key-123';
+    const body = method === 'GET' || method === 'DELETE' ? undefined : $('p-body').value;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const start = performance.now();
+    try {
+      const res = await fetch(path, { method, headers, body });
+      const text = await res.text();
+      $('p-status').textContent = `${res.status} ${res.statusText} · ${Math.round(performance.now() - start)} ms`;
+      try { $('p-response').textContent = text ? JSON.stringify(JSON.parse(text), null, 2) : '(empty body)'; }
+      catch { $('p-response').textContent = text; }
+      $('p-assert').textContent = `pm.test("Status is ${res.status}", () => pm.response.to.have.status(${res.status}));\npm.test("Fast enough", () => pm.expect(pm.response.responseTime).to.be.below(1000));`;
+    } catch {
+      $('p-status').textContent = 'The request did not reach the server.';
+    }
+  });
+}
 ~~~~
 
 ### FILE: app/static/js/quality.js
@@ -1804,7 +2112,7 @@ const note = (id, text) => $(`${id}-note`).textContent = text;
 function render(d) {
   $('source').textContent = d.running ? `Running ${d.running} tests…` : d.source;
   const latest = {};
-  d.history.forEach(r => latest[r.section] = r);
+  d.history.filter(r => r.suite !== 'ui').forEach(r => latest[r.section] = r);
   const sum = key => Object.values(latest).reduce((s, r) => s + r[key], 0);
   const groups = {};
   d.ui.forEach(r => { const g = groups[area(r.file)] ||= [0, 0]; g[r.status === 'passed' ? 0 : 1]++; });
@@ -1813,8 +2121,8 @@ function render(d) {
   $('ui').innerHTML = legend + bars(Object.entries(groups).map(([k, [p, f]]) => stack(k, p, f)), 'Test area', 'Tests');
   note('ui', d.ui.length ? `Right now: ${uiFail.length} of ${d.ui.length} failed. ${real} of those are outside the planted bugs.` : '');
   $('api').innerHTML = legend + bars(Object.entries(latest).map(([k, r]) => stack(area(k), r.passed, r.failed)), 'API section', 'Tests');
-  note('api', Object.keys(latest).length ? `Right now: ${sum('passed')} passed and ${sum('failed')} failed across ${Object.keys(latest).length} sections.` : 'Press Run all on the API page to fill this.');
-  $('history').innerHTML = legend + bars(d.history.map((r, i) => stack(`#${i + 1}`, r.passed, r.failed, `Run ${i + 1}, ${r.section}, ${r.at}`)), 'Run number', 'Tests');
+  note('api', Object.keys(latest).length ? `Right now: ${sum('passed')} passed and ${sum('failed')} failed across ${Object.keys(latest).length} sections.` : 'Press Run all API tests on the Run tests tab.');
+  $('history').innerHTML = legend + bars(d.history.map((r, i) => stack(`#${i + 1}`, r.passed, r.failed, `Run ${i + 1}, ${r.suite || 'api'} ${r.section}, ${r.at}`)), 'Run number', 'Tests');
   note('history', d.history.length ? 'Each bar is one section run. Hover a bar to see its section and time.' : '');
 
   const points = d.load.points, ms = points.map(p => p.ms).sort((a, b) => a - b);
@@ -1834,10 +2142,69 @@ function render(d) {
   $('slow').innerHTML = bars(slow.map((r, i) => ({ label: `${i + 1}`, parts: [[r.time, '#d6459b']], tip: r.name })), 'Rank', 'Seconds');
   $('slow-names').innerHTML = slow.map(r => `<li><code>${safe(r.name)}</code> ${r.time} s</li>`).join('');
   note('slow', slow.length ? `Right now: the slowest is ${slow[0].name} at ${slow[0].time} s.` : '');
+  const count = (obj, color) => Object.entries(obj).map(([k, v]) => ({ label: k, tip: `${k}: ${v}`, parts: [[v, color]] }));
+  $('live-dept').innerHTML = bars(count(d.live.departments, '#5146e5'), 'Department', 'Records');
+  $('live-leave').innerHTML = bars(count(d.live.leave, '#0f8fd6'), 'Status', 'Records');
+  renderTests(d);
+  renderCoverage(d.coverage);
   if (d.load.running) $('load-note').textContent = `Running: ${points.length} of ${d.load.total}`;
   else if ($('load-note').textContent.startsWith('Running') || $('load-note').textContent === 'Starting…') $('load-note').textContent = 'Finished.';
   if ($('start')) $('start').disabled = d.load.running;
 }
+
+let data, filter = '';
+const open = new Set();
+function renderTests(d) {
+  data = d;
+  const word = $('find').value.toLowerCase(), busy = !!d.running || !d.csrf;
+  $('run-state').textContent = d.running ? `Running ${d.running}…` : d.error || 'Ready';
+  document.querySelectorAll('[data-run]').forEach(b => b.disabled = busy);
+  $('studio').innerHTML = d.catalog.filter(s => !filter || s.suite === filter).map(s => {
+    const done = d.results[s.id];
+    const saved = s.suite === 'ui' ? d.ui.filter(r => r.file === `test_${s.name}`) : [];
+    const rows = done ? done.rows : saved;
+    const tests = s.tests.filter(t => `${t.title} ${s.name}`.toLowerCase().includes(word));
+    if (!tests.length) return '';
+    const failed = rows.filter(r => r.status !== 'passed').length;
+    const lines = tests.map(t => {
+      const hits = rows.filter(r => r.name.split('[')[0] === t.name);
+      const status = !hits.length ? 'pending' : hits.every(r => r.status === 'passed') ? 'passed' : 'failed';
+      const time = hits.length ? `${hits.reduce((n, r) => n + r.time, 0).toFixed(2)} s` : '–';
+      const message = hits.find(r => r.message)?.message;
+      return `<div class="case"><span class="badge ${status}">${status}</span><span>${safe(t.title)}</span><small>${time}</small>${message ? `<code>${safe(message)}</code>` : ''}</div>`;
+    }).join('');
+    return `<details class="suite" data-id="${s.id}" ${open.has(s.id) || word ? 'open' : ''}><summary><span class="badge">${s.suite.toUpperCase()}</span><b>${safe(s.name.replace('_', ' '))}</b><small>${rows.length ? `${rows.length - failed} passed, ${failed} failed` : `${s.tests.length} tests, not run`}</small></summary>
+      <div class="row"><button data-run="${s.id}" data-testid="run-${s.suite}-${s.name}" ${busy ? 'disabled' : ''}>▶ Run this file</button>${done ? `<a target="_blank" href="/quality/tests/report/${s.suite}/${s.name}">HTML report</a>` : ''}</div>${lines}</details>`;
+  }).join('') || '<p>No test matches.</p>';
+  $('studio').querySelectorAll('details').forEach(e => e.ontoggle = () => e.open ? open.add(e.dataset.id) : open.delete(e.dataset.id));
+}
+function renderCoverage(c) {
+  const block = (title, items) => {
+    const done = items.filter(i => i.covered).length, pct = items.length ? Math.round(done / items.length * 100) : 0;
+    return `<div class="panel"><h2>${safe(title)}</h2><div class="progress"><i style="width:${pct}%"></i></div><p>${done} of ${items.length} covered (${pct}%)</p><div class="tags">${items.map(i => `<span class="tag ${i.covered ? 'yes' : 'no'}">${i.covered ? '✓' : '✕'} ${safe(i.name)}</span>`).join('')}</div></div>`;
+  };
+  $('cover').innerHTML = c.ui.map(s => block(`UI screen: ${s.name}`, s.items)).join('') + block('API routes', c.api);
+}
+function show(view) {
+  document.querySelectorAll('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== view);
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === view));
+  try { sessionStorage.setItem('qview', view); } catch {}
+}
+$('dash').addEventListener('click', async e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.view) return show(t.dataset.view);
+  if ('filter' in t.dataset) { filter = t.dataset.filter; return renderTests(data); }
+  if (!t.dataset.run) return;
+  document.querySelectorAll('[data-run]').forEach(b => b.disabled = true);
+  $('run-state').textContent = 'Starting…';
+  const res = await fetch(`/quality/tests/run/${t.dataset.run}`, { method: 'POST', headers: { 'X-CSRF': csrf } });
+  if (!res.ok) $('run-state').textContent = (await res.json()).detail;
+});
+$('find').addEventListener('input', () => data && renderTests(data));
+let first = 'how';
+try { first = sessionStorage.getItem('qview') || 'how'; } catch {}
+show(first);
 
 const root = $('dash');
 async function refresh() {
@@ -1846,9 +2213,9 @@ async function refresh() {
     const d = await (await fetch('/quality/data')).json();
     if (!root.isConnected) return;
     csrf = d.csrf;
-    const now = JSON.stringify([d.history, d.load, d.load_runs, d.ui, d.running]);
+    const now = JSON.stringify([d.history, d.load, d.load_runs, d.ui, d.running, d.results, d.error, d.catalog, d.live, d.coverage]);
     if (now !== last) { last = now; render(d); }
-    setTimeout(refresh, d.load.running ? 400 : 3000);
+    setTimeout(refresh, d.load.running ? 400 : 2500);
   } catch { setTimeout(refresh, 5000); }
 }
 $('start')?.addEventListener('click', async () => {
@@ -2000,9 +2367,9 @@ refresh();
   function start() {
     theme = choice === 'auto' ? auto() : choice;
     fit();
-    const count = { christmas: 90, winter: 28, summer: 14 }[theme] || 0;
+    const count = { christmas: 30, winter: 28, summer: 14 }[theme] || 0;
     bits = Array.from({ length: Math.round(Math.min(count, W / 10)) }, () => make(true));
-    pile = Array.from({ length: Math.ceil(W / CELL) + 1 }, (_, i) => 16 + Math.sin(i / 7) * 5); // some snow to play with at once
+    pile = new Array(Math.ceil(W / CELL) + 1).fill(0);
     balls = []; spray = []; held = null;
     showHint();
   }
@@ -2022,7 +2389,7 @@ refresh();
   // ---- snow physics ----
   const index = x => Math.max(0, Math.min(pile.length - 1, Math.round(x / CELL)));
   const floor = x => H - pile[index(x)];
-  const add = (x, amount) => { const i = index(x); pile[i] = Math.min(90, pile[i] + amount); };
+  const add = (x, amount) => { const i = index(x); pile[i] = Math.min(22, pile[i] + amount); };
 
   function settle() { // steep piles slide until they reach a natural slope
     for (let i = 0; i < pile.length - 1; i++) {
@@ -2038,6 +2405,9 @@ refresh();
 
   function physics() {
     settle();
+    pile = pile.map(h => h < .3 ? h * .99 : h * .9998); // melts: half gone in about a minute
+    balls.forEach(b => { if (b !== held) b.r *= .99985; });
+    balls = balls.filter(b => b === held || b.r > 6);
     spray = spray.filter(p => {
       p.vy += .3; p.x += p.vx; p.y += p.vy; p.vx *= .99;
       if (p.y < floor(p.x)) return p.x > 0 && p.x < W;
@@ -2125,7 +2495,7 @@ refresh();
         p.x += Math.sin(t / 60 + p.a) * .3; p.a += .004;
       }
       if (theme === 'christmas' && p.y > floor(p.x)) {
-        if (pile[index(p.x)] < 45) for (let d = -2; d <= 2; d++) add(p.x + d * CELL, (3 - Math.abs(d)) * .28);
+        if (pile[index(p.x)] < 14) for (let d = -2; d <= 2; d++) add(p.x + d * CELL, (3 - Math.abs(d)) * 1.1);
         Object.assign(p, make(false));
       }
       if (p.y < -25 || p.y > H + 20) Object.assign(p, make(false), theme === 'summer' ? { y: H } : {});
@@ -2214,17 +2584,6 @@ refresh();
 })();
 ~~~~
 
-### FILE: app/templates/_story.html
-
-~~~~
-{% macro story(tag, title, text, points, art) %}
-<div class="story">
-  <div class="scene" aria-hidden="true"><div class="screen"><div class="dots"><i></i><i></i><i></i></div>{% for line in art %}<div class="line">{{ line }}</div>{% endfor %}</div></div>
-  <div><span class="pill">{{ tag }}</span><h2>{{ title }}</h2><p>{{ text }}</p><ul>{% for p in points %}<li>{{ p }}</li>{% endfor %}</ul></div>
-</div>
-{% endmacro %}
-~~~~
-
 ### FILE: app/templates/ai.html
 
 ~~~~
@@ -2264,11 +2623,6 @@ refresh();
  ('Limits','20 calls in 24 hours, at least 15 seconds apart, one at a time, up to 2,000 characters. The same input reuses the saved answer until the server restarts.'),
  ('Safety','Never paste passwords, keys or personal or company data. Keep .env out of Git. AI can be wrong or invent selectors, so check everything.')] %}
 <div class="card" style="margin:.75rem 0"><h2>{{ title }}</h2><p>{{ text }}</p></div>{% endfor %}
-{% from "_story.html" import story %}
-<div class="stories">
-{{ story('Prompt', 'Better input, better draft', 'Say who does what and what should happen.', ['One requirement at a time', 'Include the expected result', 'Remove any private data'], ['User enters a wrong password', 'Expected: error shown', 'Stays on the login page']) }}
-{{ story('Review', 'You own the result', 'Treat the reply as a junior colleague’s draft.', ['Delete cases that do not apply', 'Replace TODO selectors', 'Run it before trusting it'], ['AI draft', 'Your review', 'Passing test']) }}
-</div>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script>{
@@ -2299,10 +2653,28 @@ document.querySelectorAll('.copy').forEach(b => b.onclick = async () => {
 
 ~~~~
 {% extends "base.html" %}{% block content %}
-<div class="hero"><h1 data-testid="api-title">API testing lab</h1>
-<p>Full CRUD on a separate database, ready for Postman.</p>
+<div class="hero"><h1 data-testid="api-title">API practice</h1>
+<p>A free practice REST API for Postman: CRUD, tokens, query parameters and assertions.</p>
 <a class="button" href="/static/postman/hrm-api-lab.json" download data-testid="download-collection">Download Postman collection</a></div>
-{% include "api_studio.html" %}
+<h2>Try a request here</h2>
+<div class="card" id="play">
+  <div class="row"><select id="p-method" data-testid="play-method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select>
+  <input id="p-path" value="/api/lab/employees?limit=3" data-testid="play-path" style="flex:1"><button id="p-send" data-testid="play-send">Send</button></div>
+  <div class="row chips">{% for label, m, path, body in [('List','GET','/api/lab/employees?limit=3',''),('Filter and sort','GET','/api/lab/employees?department=QA&sort=salary&order=desc',''),('Create employee','POST','/api/lab/employees','{"first_name":"Ravi","last_name":"Mehta","email":"ravi@lab.test","department":"QA","salary":55000}'),('Posts of one employee','GET','/api/lab/posts?employee_id=1',''),('Create post','POST','/api/lab/posts','{"employee_id":1,"title":"Hello","body":"My first post"}'),('Change salary','PATCH','/api/lab/employees/1','{"salary":60000}'),('Force a 404','GET','/api/lab/employees/9999','')] %}<button type="button" class="chip" data-m="{{ m }}" data-path="{{ path }}" data-body="{{ body }}">{{ label }}</button>{% endfor %}</div>
+  <label><input type="checkbox" id="p-auth" checked data-testid="play-auth"> Send X-API-Key</label>
+  <label>JSON body<textarea id="p-body" rows="4" data-testid="play-body"></textarea></label>
+  <p id="p-status" data-testid="play-status">No request sent yet.</p>
+  <div class="code"><pre id="p-response" data-testid="play-response">The response appears here.</pre></div>
+  <p>Postman assertion for this result:</p><div class="code"><pre id="p-assert">Send a request first.</pre></div>
+</div>
+<script src="/static/js/playground.js?v=1"></script>
+<h2>Resources</h2>
+<div class="scroll"><table><tr><th>Resource</th><th>Endpoints (after /api/lab)</th><th>Query parameters</th></tr>
+<tr><td>Employees</td><td><code>GET POST /employees</code><br><code>GET PUT PATCH DELETE /employees/{id}</code></td><td>search, department, sort, order, page, limit</td></tr>
+<tr><td>Posts</td><td><code>GET POST /posts</code><br><code>GET PUT PATCH DELETE /posts/{id}</code></td><td>employee_id, search</td></tr></table></div>
+<h2>Practice challenges</h2>
+<div class="cards">{% for t, d in [('1. Read','List QA staff, highest salary first. Assert every row is QA.'),('2. Create and chain','Create an employee, save the id, then create a post for it.'),('3. Negative','Get a 401, a 404, a 409 and a 422, and assert each.'),('4. Clean up','Delete what you created and confirm a 404.')] %}<div class="card"><h2>{{ t }}</h2><p>{{ d }}</p></div>{% endfor %}</div>
+
 <h2>Practice lab guide</h2>
 <div class="cards">
 <div class="card"><h2>Credentials</h2><p><code>POST /api/lab/token</code><br><code>{"username":"lab","password":"lab123"}</code></p><p>Then send <code>Authorization: Bearer &lt;token&gt;</code>, or <code>X-API-Key: {{ key }}</code>.</p></div>
@@ -2409,77 +2781,7 @@ def create(body: EmployeeIn, ...):</pre></div>
 <h2>If something fails</h2>
 <div class="scroll"><table><tr><th>You see</th><th>Cause and fix</th></tr>
 {% for a, b in [('Could not send request','The server is not running. Start it first.'),('401','The key or token is missing or wrong.'),('404','No employee has that id, or the URL is wrong.'),('409','That email is already used. Change it.'),('422','A field is missing or breaks a rule. Read the response body.'),('400','PATCH was sent with an empty object.')] %}<tr><td>{{ a }}</td><td>{{ b }}</td></tr>{% endfor %}</table></div>
-{% from "_story.html" import story %}
-<div class="stories">
-{{ story('Understand', 'One request, one answer', 'A client sends a method, a path and sometimes a body. The server replies with a status code and JSON.', ['GET reads, POST creates', 'PUT and PATCH change, DELETE removes', 'The status code tells you what happened'], ['POST /api/employees', 'Authorization: Bearer …', '201 Created']) }}
-{{ story('Verify', 'Check more than the status', 'A good API test also checks the body and the side effect.', ['Read the record back', 'Try invalid input', 'Try without a token'], ['status == 201', 'GET by id matches', 'no token → 401']) }}
-</div>
 {% endblock %}
-~~~~
-
-### FILE: app/templates/api_studio.html
-
-~~~~
-<h2>API automation framework</h2>
-{% if not request.session.user %}<div class="card"><p><a href="/login">Log in</a> to see live data and run the tests.</p></div>{% else %}
-<div class="row"><button id="run-all" data-run="all" data-testid="run-all">▶ Run all sections</button><span class="pill" id="run-state" data-testid="run-state">Ready</span></div>
-<div class="cards" id="studio" data-testid="studio"></div>
-<script>{
-(() => {
-  const box = document.getElementById('studio'), note = document.getElementById('run-state');
-  let csrf = '', last = '';
-  const el = (tag, text, cls) => { const n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; return n; };
-  const all = document.getElementById('run-all');
-  let timer;
-  async function refresh() {
-    if (!box.isConnected) return clearInterval(timer);
-    const res = await fetch('/api-testing/status');
-    if (!res.ok) return note.textContent = 'Log in again';
-    const s = await res.json(); csrf = s.csrf;
-    if (!box.isConnected) return;
-    note.textContent = s.running ? `Running ${s.running}…` : s.error || 'Ready';
-    document.querySelectorAll('[data-run]').forEach(b => b.disabled = !!s.running);
-    const now = JSON.stringify([s.running, s.results, s.data, s.catalog]);
-    if (now !== last) {
-      last = now; box.replaceChildren();
-      for (const [name, tests] of Object.entries(s.catalog)) {
-        const card = el('div', '', 'card'), done = s.results[name], rows = s.data[name];
-        card.dataset.testid = `section-${name}`;
-        card.append(el('h2', name.replace('_', ' ').toUpperCase()));
-        if (rows) {
-          card.append(el('span', `${rows.length} live records from the UI`, 'pill'));
-          const list = el('div', '', 'long'); rows.forEach(r => list.append(el('div', r))); card.append(list);
-        }
-        const play = el('button', '▶ Run tests'); play.dataset.testid = `run-${name}`; play.dataset.run = name; play.disabled = !!s.running;
-        card.append(play);
-        if (done) {
-          const ok = done.rows.filter(r => r.status === 'passed').length;
-          card.append(el('p', `${ok} passed, ${done.rows.length - ok} failed at ${done.at}`));
-          const link = el('a', 'Open HTML report'); link.href = `/api-testing/report/${name}`; link.target = '_blank'; card.append(link);
-        }
-        for (const t of tests) {
-          const r = done?.rows.find(x => x.name === t.name);
-          const line = el('p', `${r ? (r.status === 'passed' ? '✅' : '❌') : '○'} ${t.title}${r ? ` (${r.time}s)` : ''}`);
-          if (r?.message) { const d = el('code', r.message); d.style.display = 'block'; line.append(d); }
-          card.append(line);
-        }
-        box.append(card);
-      }
-    }
-  }
-  const start = async e => {
-    const name = e.target.dataset?.run; if (!name) return;
-    e.target.disabled = true;
-    const res = await fetch(`/api-testing/run/${name}`, { method: 'POST', headers: { 'X-CSRF': csrf } });
-    if (!res.ok) note.textContent = (await res.json()).detail;
-    else refresh();
-  };
-  box.addEventListener('click', start);
-  all.addEventListener('click', start);
-  refresh(); timer = setInterval(refresh, 2500);
-})();
-}</script>
-{% endif %}
 ~~~~
 
 ### FILE: app/templates/base.html
@@ -2493,13 +2795,13 @@ def create(body: EmployeeIn, ...):</pre></div>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
-  <link rel="stylesheet" href="/static/css/app.css?v=12">
+  <link rel="stylesheet" href="/static/css/app.css?v=14">
 </head>
 <body>
   <nav>
     <b class="brand">HRM Hub</b>
     {% set path = request.url.path %}
-    {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Automation','/api-testing'), ('/ai','ai','AI Automation','/ai'), ('/quality','quality','Dashboard','/quality'), ('/documentation','docs','Docs','/documentation')] %}
+    {% for url, id, label, match in [('/','home','Home','/'), ('/automation','automation','UI Automation','/automation'), ('/api-testing','api','API Automation','/api-testing'), ('/quality','quality','Dashboard','/quality'), ('/documentation','docs','Docs','/documentation')] %}
     <a href="{{ url }}" data-testid="nav-{{ id }}" class="{{ 'on' if (path == match if match == '/' else path.startswith(match)) }}">{{ label }}</a>{% endfor %}
     {% if request.session.user %}<a href="/logout" data-testid="nav-logout">Log out</a>{% else %}<a href="/login" data-testid="nav-login">Log in</a>{% endif %}
     <details class="theme">
@@ -2520,7 +2822,7 @@ def create(body: EmployeeIn, ...):</pre></div>
       {% for title, links in [('Practice', [('UI automation','/automation'),('API testing','/api-testing'),('AI automation','/ai')]),
         ('API', [('Swagger docs','/docs'),('API reference','/redoc'),('Postman collection','/static/postman/hrm-api-lab.json')]),
         ('Learn', [('Playwright','https://playwright.dev/python/'),('Postman docs','https://learning.postman.com/'),('FastAPI','https://fastapi.tiangolo.com/'),('Gemini API','https://ai.google.dev/')]),
-        ('Account', [('Log out','/logout') if request.session.user else ('Log in','/login'),('Coming soon','/future')])] %}
+        ('Account', [('Log out','/logout') if request.session.user else ('Log in','/login')])] %}
       <div><h4>{{ title }}</h4>{% for label, url in links %}<a href="{{ url }}">{{ label }}</a>{% endfor %}</div>{% endfor %}
     </div>
     {% set s = site() %}
@@ -2533,7 +2835,7 @@ def create(body: EmployeeIn, ...):</pre></div>
   <canvas id="season" aria-hidden="true"></canvas>
   <div id="season-hint" data-testid="snow-hint" hidden>Move through the snow to kick it. Drag to scoop a ball and throw it. Double-click a ball to burst it.
     <button type="button" id="hint-close" aria-label="Close tip" data-testid="snow-hint-close">✕</button></div>
-  <script src="/static/js/themes.js?v=4"></script>
+  <script src="/static/js/themes.js?v=5"></script>
   <script src="/static/js/motion.js?v=2"></script>
   <script src="/static/js/router.js?v=1"></script>
 </body>
@@ -2562,8 +2864,6 @@ def create(body: EmployeeIn, ...):</pre></div>
 <div class="hero"><h1 data-testid="docs-title">Project documentation</h1>
 <p>Give this file to any AI assistant to explain the whole project.</p>
 <a class="button" href="/static/docs/HRM_Practice_Hub_Documentation.md" download data-testid="download-docs">Download documentation</a></div>
-{% from "_story.html" import story %}
-<div class="stories">{{ story("Start here", "Three ways to use this document", "It explains the whole project in one file.", ["Read it to prepare for an interview", "Share it with a teammate", "Give it to an AI assistant as context"], ["Idea and design", "Pages and data", "Source code"]) }}</div>
 <article class="card answer" id="doc" style="max-width:none;overflow-wrap:anywhere">Loading…</article>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
@@ -2641,6 +2941,18 @@ document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
   document.getElementById('bar').style.width = (+b.dataset.step + 1) / 6 * 100 + '%';
 });
 }</script>
+<div class="hero"><h2>Live from this app</h2></div>
+<div class="kpis-home" id="stats">{% for k, label in [('employees','employees right now'),('ui','UI test functions'),('api','API test functions'),('routes','API routes')] %}<div class="card"><h1 data-stat="{{ k }}">–</h1><p>{{ label }}</p></div>{% endfor %}</div>
+<div class="hero"><h2>What are you learning?</h2><p>Pick a tool and copy a first script.</p></div>
+<div class="card" id="starter"><div class="steps">{% for k, label in [('pw','Playwright'),('se','Selenium Python'),('java','Selenium Java'),('pm','Postman')] %}<button type="button" data-kit="{{ k }}" data-testid="kit-{{ k }}">{{ label }}</button>{% endfor %}</div>
+<div class="code"><header>starter<button type="button" class="copy">Copy</button></header><pre></pre></div></div>
+<div class="hero"><h2>Quick skill check</h2><p>Five questions. No login.</p></div>
+<div class="card" id="quiz" data-testid="quiz"><p id="q-count"></p><h2 id="q-text"></h2><div id="q-options" class="steps"></div><p id="q-note"></p><button type="button" id="q-next" hidden>Next</button></div>
+<div class="hero"><h2>Learning path</h2></div>
+<ol class="road">{% for t, d, url in [('Manual testing','Explore every screen and note expected results.','/automation/employees'),('Locators','Find controls by test ID, role and text.','/automation/forms'),('UI automation','Automate login, forms and popups.','/automation/actions'),('API testing','Send requests and write assertions.','/api-testing'),('Frameworks','Add page objects, fixtures and reports.','/quality'),('AI assistance','Draft cases, then verify them.','/ai')] %}<li><a class="card" href="{{ url }}"><b>{{ t }}</b><span>{{ d }}</span></a></li>{% endfor %}</ol>
+<div class="hero"><h2>Questions</h2></div>
+{% for q, a in [('Do I need to pay or sign up?','No. Use the demo account.'),('Which tools work with it?','Any browser automation tool, and any API client.'),('Is my data kept?','On the live site data is temporary and shared. Do not enter real information.'),('Can I break it?','Practise freely. The API lab has a reset request.')] %}<details class="card faq"><summary>{{ q }}</summary><p>{{ a }}</p></details>{% endfor %}
+<script src="/static/js/home.js?v=1"></script>
 {% endblock %}
 ~~~~
 
@@ -2742,11 +3054,12 @@ document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
 <h2>Scrolling</h2><div class="box long" data-testid="scroll-box">{% for i in range(1, 31) %}<p>Row {{ i }}</p>{% endfor %}</div>
 {% endif %}
 </section></div>
-{% from "_story.html" import story %}
-<div class="stories">
-{{ story('Practise', 'Find it by test ID', 'Every control here has a stable data-testid, so a test can locate it reliably.', ['Right click a control and choose Inspect', 'Copy its data-testid', 'Use get_by_test_id in Playwright'], ['<input data-testid="text">', 'page.get_by_test_id("text")', '.fill("hello")']) }}
-{{ story('Assert', 'Check what the user sees', 'An action alone proves nothing. Follow it with an expectation.', ['expect() waits automatically', 'Avoid fixed sleeps', 'Create your own data and clean it up'], ['Click: Save employee', 'expect(message)', 'to_have_text("Employee saved")']) }}
-</div>
+<div class="card" id="mission" data-section="{{ section }}" data-testid="mission">
+<h2>Your practice tasks for this screen</h2>
+{% set tasks = {'employees':['Add an employee and assert the message','Edit that row and assert the new value','Delete it and accept the confirm popup','Search and count the rows'],'leave':['Request leave with valid dates','Approve it and assert the status','Try an end date before the start'],'forms':['Fill every input type','Select two options in the multi select','Submit and assert the printed result'],'actions':['Handle alert, confirm and prompt','Wait for the delayed button without sleep','Switch to the new window'],'widgets':['Type inside the iframe','Reach the shadow DOM input','Drag and drop, then assert'],'bugs':['Write one test per bug','Run them and read the failures','Write a short bug report']} %}
+{% for t in tasks[section] %}<label class="task"><input type="checkbox" data-task="{{ loop.index }}"> {{ t }}</label>{% endfor %}
+<div class="progress"><i></i></div><p></p></div>
+<script src="/static/js/mission.js?v=1"></script>
 <script src="/static/js/hub.js?v=2"></script>
 {% endblock %}
 ~~~~
@@ -2755,7 +3068,7 @@ document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
 
 ~~~~
 {% extends "base.html" %}{% block content %}
-<div class="login"><div>
+<div class="card login-card">
 <h1>Log in</h1>
 {% if error %}<p class="error" role="alert" data-testid="login-error">{{ error }}</p>{% endif %}
 <form method="post" action="/login">
@@ -2763,7 +3076,7 @@ document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
   <label>Password <input name="password" type="password" required data-testid="login-password"></label>
   <button data-testid="login-submit">Log in</button>
 </form>
-</div><div class="scene" aria-hidden="true"><div class="screen"><div class="dots"><i></i><i></i><i></i></div><div class="line">Demo account</div><div class="line">admin / admin123</div><div class="line">Sample data only</div></div></div></div>
+</div>
 {% endblock %}
 ~~~~
 
@@ -2771,11 +3084,32 @@ document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
 
 ~~~~
 {% extends "base.html" %}{% block content %}
-<link rel="stylesheet" href="/static/css/quality.css?v=2">
+<link rel="stylesheet" href="/static/css/quality.css?v=3">
 <div id="dash">
-<header class="hero"><h1 data-testid="quality-title">Quality dashboard</h1><p>What was tested, what failed and how fast the app answers.</p><span class="pill" id="source">Loading…</span></header>
+<header class="hero"><h1 data-testid="quality-title">Quality dashboard</h1><p>The test framework: how it works, run it, see results and what is still untested.</p><span class="pill" id="source">Loading…</span></header>
+<div class="tabs noexport">{% for id, label in [('how','1. How it works'),('tests','2. Run tests'),('charts','3. Results'),('cover','4. Coverage'),('code','5. Code')] %}<button type="button" class="tab" data-view="{{ id }}" data-testid="view-{{ id }}">{{ label }}</button>{% endfor %}</div>
+<div data-pane="how">
+<h2 id="framework" data-testid="framework-title">How the data is produced</h2>
+<div class="flow">{% for t, d in [('1. Write','Tests live in automation/ and api_automation/. Shared steps go in page objects and fixtures.'),('2. Discover','Every test file and function is read from disk, so new ones appear here by themselves.'),('3. Run','Press Run on the Tests tab, or use run.ps1. pytest drives a browser or calls the API.'),('4. Report','Results feed the charts, HTML reports and history.'),('5. Cover','Screens, test IDs and API routes are compared with the test code.')] %}<div class="card"><h2>{{ t }}</h2><p>{{ d }}</p></div>{% endfor %}</div>
+<div class="card"><h2>Add a feature to the framework</h2><ol><li>Give each new control a data-testid, or add the API route.</li><li>Open Coverage: the new item shows as not covered.</li><li>Add a page object method and a test. The Tests tab lists it at once.</li><li>Run it. The item turns covered and the charts update.</li></ol></div>
+<h2>Words used here</h2>
+<div class="cards">{% for t, d in [('Median','Half of the requests were faster than this.'),('95th percentile','95 of every 100 requests were faster than this. It shows the slow ones.'),('Requests per second','How many requests finished each second.'),('Planted bug','A deliberate defect, so a test has something to catch.')] %}<div class="card"><h2>{{ t }}</h2><p>{{ d }}</p></div>{% endfor %}</div>
+<h2>Run the UI framework</h2>
+<div class="code"><pre>powershell -ExecutionPolicy Bypass -File .\automation\run.ps1
+powershell -ExecutionPolicy Bypass -File .\automation\run.ps1 bug</pre></div>
+{% if has_report %}<p><a href="/framework/report" data-testid="full-report">Open the full UI HTML report</a></p>{% endif %}
+</div>
+<div data-pane="tests" hidden>
+<div class="row noexport"><button data-run="ui" data-testid="run-ui">▶ Run all UI tests</button><button data-run="api" data-testid="run-all">▶ Run all API tests</button><span class="pill" id="run-state" data-testid="run-state">Ready</span></div>
+{% if not request.session.user %}<p><a href="/login">Log in</a> to run tests.</p>{% endif %}
+<div class="row chips"><button type="button" class="chip" data-filter="">All</button><button type="button" class="chip" data-filter="ui">UI</button><button type="button" class="chip" data-filter="api">API</button><input id="find" placeholder="Search tests" data-testid="test-search"></div>
+<div class="suites" id="studio" data-testid="studio"></div>
+</div>
+<div data-pane="charts" hidden>
 <div class="actions noexport"><button id="dl-html" data-testid="download-html">HTML report</button><a class="button" href="/quality/report.csv" data-testid="download-csv">CSV</a><a class="button" href="/quality/report.json" data-testid="download-json">JSON</a><button onclick="print()" data-testid="print">PDF / Print</button></div>
 <div class="kpis" id="kpis"></div>
+{% macro live(id, title, x) %}<div class="panel"><h2>{{ title }}</h2><div class="axes"><span><b>X axis:</b> {{ x }}</span><span><b>Y axis:</b> records in the app now</span></div><div id="{{ id }}"></div></div>{% endmacro %}
+<div class="pair">{{ live("live-dept", "Employees by department, live", "department") }}{{ live("live-leave", "Leave by status, live", "status") }}</div>
 {% macro panel(id, title, what, x, y) %}
 <div class="panel"><h2>{{ title }}</h2><p>{{ what }}</p>
 <div class="axes"><span><b>X axis:</b> {{ x }}</span><span><b>Y axis:</b> {{ y }}</span></div>
@@ -2795,24 +3129,15 @@ document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
 <ol id="slow-names"></ol>
 </div>
 
-<h2 id="framework" data-testid="framework-title">How the data is produced</h2>
-{% from "_story.html" import story %}
-<div class="stories">
-{{ story('UI', 'Playwright drives the browser', 'Python and pytest with the Page Object Model. The run writes a JUnit XML file that feeds charts 1 and 7.', ['conftest.py starts the app and logs in once', 'Page objects click and type', 'Failures save a screenshot and trace'], ['run.ps1', 'pytest → browser', 'reports/junit.xml']) }}
-{{ story('API', 'pytest calls the REST API', 'Press Run tests on the API page. Each run adds one entry to the history behind charts 2 and 3.', ['Uses a Bearer token', 'Creates and deletes its own data', 'Writes an HTML report per section'], ['API page: ▶ Run', 'pytest + requests', 'history.json']) }}
-{{ story('Load', 'Threads act as users', 'The server times every request and keeps the last 20 runs for chart 6.', ['Fixed, read only address', 'At most 20 users and 200 requests', 'Local computer only'], ['5 users', '50 requests', 'median and p95']) }}
 </div>
-<h2>Words used here</h2>
-<div class="cards">{% for t, d in [('Median','Half of the requests were faster than this.'),('95th percentile','95 of every 100 requests were faster than this. It shows the slow ones.'),('Requests per second','How many requests finished each second.'),('Planted bug','A deliberate defect, so a test has something to catch.')] %}<div class="card"><h2>{{ t }}</h2><p>{{ d }}</p></div>{% endfor %}</div>
-<h2>Run the UI framework</h2>
-<div class="code"><pre>powershell -ExecutionPolicy Bypass -File .\automation\run.ps1
-powershell -ExecutionPolicy Bypass -File .\automation\run.ps1 bug</pre></div>
-{% if has_report %}<p><a href="/framework/report" data-testid="full-report">Open the full UI HTML report</a></p>{% endif %}
-<h2>Every UI test</h2>
+<div data-pane="cover" hidden><p>Built from the code on every refresh. Green means a test or the Postman collection mentions the test ID or route. A control that a test finds by its text shows as not covered, and green does not prove the check is thorough.</p><div id="cover" data-testid="coverage"></div></div>
+<div data-pane="code" hidden><h2>Every UI test</h2>
 <div class="scroll" style="max-height:24rem;overflow:auto"><table data-testid="results"><tr><th>Test</th><th>Area</th><th>Seconds</th><th>Result</th></tr>{% for r in results %}<tr><td>{{ r.name }}</td><td>{{ r.file }}</td><td>{{ r.time }}</td><td class="{{ r.status }}">{{ r.status }}</td></tr>{% endfor %}</table></div>
 <h2>Framework code</h2>
 {% for f in files %}<details class="panel"><summary><code>{{ f.path }}</code></summary><div class="code"><pre style="max-height:22rem;overflow:auto">{{ f.text }}</pre></div></details>{% endfor %}
-<script src="/static/js/quality.js?v=2"></script>
+</div>
+</div>
+<script src="/static/js/quality.js?v=3"></script>
 {% endblock %}
 ~~~~
 
@@ -2842,6 +3167,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
+from playwright.sync_api import expect
 
 from config import BASE_URL, PASSWORD, USERNAME
 from pages.employee_page import EmployeePage
@@ -2881,7 +3207,9 @@ def base_url():
 def auth_state(browser, base_url, tmp_path_factory):
     """Log in once and reuse the session in every test."""
     context = browser.new_context(base_url=base_url)
-    LoginPage(context.new_page()).open().login(USERNAME, PASSWORD)
+    page = context.new_page()
+    LoginPage(page).open().login(USERNAME, PASSWORD)
+    expect(page.get_by_test_id("page-title")).to_be_visible()  # wait for the session cookie
     path = tmp_path_factory.mktemp("auth") / "state.json"
     context.storage_state(path=path)
     context.close()
@@ -2941,6 +3269,8 @@ class BasePage:
 ### FILE: automation/pages/employee_page.py
 
 ~~~~
+from playwright.sync_api import expect
+
 from pages.base_page import BasePage
 
 
@@ -2958,9 +3288,11 @@ class EmployeePage(BasePage):
     def add(self, data):
         self.fill(data)
         self.by("emp-save").click()
+        expect(self.by("message")).to_be_visible()  # the page updates without reloading
 
     def edit(self, email, **changes):
         self.row(email).get_by_role("link", name="Edit").click()
+        expect(self.page.get_by_role("heading", name="Edit employee")).to_be_visible()
         for field, value in changes.items():
             self.by(f"emp-{field}").fill(value)
         self.by("emp-save").click()

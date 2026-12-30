@@ -6,7 +6,7 @@
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono&display=swap">
-  <link rel="stylesheet" href="/static/css/app.css?v=13">
+  <link rel="stylesheet" href="/static/css/app.css?v=14">
 </head>
 <body>
   <nav>
@@ -33,7 +33,7 @@
       {% for title, links in [('Practice', [('UI automation','/automation'),('API testing','/api-testing'),('AI automation','/ai')]),
         ('API', [('Swagger docs','/docs'),('API reference','/redoc'),('Postman collection','/static/postman/hrm-api-lab.json')]),
         ('Learn', [('Playwright','https://playwright.dev/python/'),('Postman docs','https://learning.postman.com/'),('FastAPI','https://fastapi.tiangolo.com/'),('Gemini API','https://ai.google.dev/')]),
-        ('Account', [('Log out','/logout') if request.session.user else ('Log in','/login'),('Coming soon','/future')])] %}
+        ('Account', [('Log out','/logout') if request.session.user else ('Log in','/login')])] %}
       <div><h4>{{ title }}</h4>{% for label, url in links %}<a href="{{ url }}">{{ label }}</a>{% endfor %}</div>{% endfor %}
     </div>
     {% set s = site() %}

@@ -11,9 +11,9 @@ Learning test automation needs an application you are free to click, break and t
 | Area | What you can do |
 |---|---|
 | UI Automation | Manage employees and leave, use forms, popups, frames and drag and drop, and hunt planted bugs |
-| API Automation | Run API tests from the page, read their reports, or practise with Postman |
+| API Automation | Practise Postman on a free REST API with employees and posts, or try requests in the page |
 | AI Automation | Draft test cases and get help reading a failed test |
-| Dashboard | See labelled charts of test and load results, download reports and learn how the frameworks work |
+| Dashboard | Run the UI and API tests, see charts, coverage and reports, and learn how the framework works |
 | Docs | Read the full project documentation |
 
 Pages change without a full reload, the site follows your light or dark setting, and there are Christmas, winter and summer effects. At Christmas you can kick the snow, throw snowballs and burst them.
@@ -41,7 +41,7 @@ Full details are in the [documentation](docs/HRM_Practice_Hub_Documentation.md).
 | UI | Python, pytest, Playwright, Page Object Model | `powershell -ExecutionPolicy Bypass -File .\automation\run.ps1` |
 | API | Python, pytest, requests | `powershell -ExecutionPolicy Bypass -File .\api_automation\run.ps1` (app must be running) |
 
-You can also log in, open **API Testing** and press **Run tests**. Each run produces an HTML report. Tests for planted bugs are expected to fail.
+You can also log in, open **Dashboard**, choose **Run tests** and press a Run button. Each run produces an HTML report. Tests for planted bugs are expected to fail.
 
 ## Good to know about the live site
 
